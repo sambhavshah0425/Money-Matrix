@@ -1,115 +1,37 @@
 import api from "../api/axios";
-import { useEffect, useState, useRef } from "react";
-
-import Reports from "../components/Reports";
-import BudgetTracker from "../components/BudgetTracker";
+import { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import Stats from "../components/Stats";
+import QuickActions from "../components/QuickActions";
+import AnalyticsOverview from "../components/AnalyticsOverview";
+import BudgetTracker from "../components/BudgetTracker";
 import TransactionList from "../components/TransactionList";
+import AIInsights from "../components/AIInsights";
+import StatementUpload from "../components/StatementUpload";
+import Reports from "../components/Reports";
 import AddTransactionForm from "../components/AddTransactionForm";
-import MonthlyChart from "../components/MonthlyChart";
-import CategoryChart from "../components/CategoryChart";
-import TablePreview from "../components/TablePreview";
+
+import Footer from "../components/Footer";
 
 function Dashboard() {
-
-  // 🔥 REFS
-  const transactionRef = useRef(null);
-  const formRef = useRef(null);
-  const budgetRef = useRef(null);
-  const reportRef = useRef(null);
-  const previewRef = useRef(null);
-  const insightRef = useRef(null);
-  const chartRef = useRef(null); // 🔥 NEW
-
-  const [activeSection, setActiveSection] = useState("");
-
-  const glowStyle = {
-    boxShadow: `
-      0 0 12px rgba(30, 58, 138, 0.8),
-      0 0 30px rgba(30, 58, 138, 0.9),
-      0 0 60px rgba(30, 58, 138, 0.7),
-      inset 0 0 10px rgba(30, 58, 138, 0.5)
-    `,
-    transform: "scale(1.01)",
-    transition: "all 0.3s ease",
-  };
-
-  useEffect(() => {
-    const saved = localStorage.getItem("darkMode") === "true";
-    if (saved) document.body.classList.add("dark");
-  }, []);
-
-  // 🔥 SCROLL FUNCTIONS
-  const scrollToTransactions = () => {
-    transactionRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("transactions");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  const scrollToForm = () => {
-    formRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const scrollToBudget = () => {
-    budgetRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("budget");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  const scrollToReports = () => {
-    reportRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("reports");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  const scrollToPreview = () => {
-    previewRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("preview");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  const scrollToInsights = () => {
-    insightRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("insights");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  // 🔥 NEW: INVESTMENTS → CHART
-  const scrollToChart = () => {
-    chartRef.current?.scrollIntoView({ behavior: "smooth" });
-    setActiveSection("chart");
-    setTimeout(() => setActiveSection(""), 2000);
-  };
-
-  // 🔥 STATE
-  const [data, setData] = useState({
-    totalIncome: 0,
-    totalExpense: 0,
-    balance: 0,
-  });
-
-  const [form, setForm] = useState({
-    amount: "",
-    type: "expense",
-    category: "Food",
-    description: "",
-    date: "",
-    paymentMode: "Cash",
-  });
-
-  const [transactions, setTransactions] = useState([]);
   const token = sessionStorage.getItem("token");
 
-  // 🔥 FETCH
+  const [data, setData] = useState({ totalIncome: 0, totalExpense: 0, balance: 0 });
+  const [transactions, setTransactions] = useState([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [form, setForm] = useState({
+    amount: "", type: "expense", category: "Food",
+    description: "", date: "", paymentMode: "Cash",
+  });
+
   const fetchData = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` };
-
-      const summaryRes = await api.get("/transactions/summary", { headers });
-      const listRes = await api.get("/transactions", { headers });
-
+      const [summaryRes, listRes] = await Promise.all([
+        api.get("/transactions/summary", { headers }),
+        api.get("/transactions", { headers }),
+      ]);
       setData(summaryRes.data);
       setTransactions(listRes.data);
     } catch (err) {
@@ -117,161 +39,117 @@ function Dashboard() {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, [token]);
+  useEffect(() => { fetchData(); }, [token]);
 
-  // 🔥 ADD
   const handleAdd = async (e) => {
     e.preventDefault();
-
-    if (!form.amount || form.amount <= 0) {
-      alert("Enter valid amount");
-      return;
-    }
-
+    if (!form.amount || form.amount <= 0) { alert("Enter valid amount"); return; }
     try {
-      await api.post("/transactions", form, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
+      await api.post("/transactions", form, { headers: { Authorization: `Bearer ${token}` } });
       fetchData();
-
-      setForm({
-        amount: "",
-        type: "expense",
-        category: "Food",
-        description: "",
-        date: "",
-        paymentMode: "Cash",
-      });
-    } catch (err) {
-      console.log(err.response?.data || err.message);
-    }
+      setForm({ amount: "", type: "expense", category: "Food", description: "", date: "", paymentMode: "Cash" });
+      setShowAddForm(false);
+    } catch (err) { console.log(err.response?.data || err.message); }
   };
 
   const handleDelete = async (id) => {
     try {
-      await api.delete(`/transactions/${id}`);
+      await api.delete(`/transactions/${id}`, { headers: { Authorization: `Bearer ${token}` } });
       fetchData();
-    } catch (err) {
-      console.log(err.response?.data || err.message);
-    }
+    } catch (err) { console.log(err.response?.data || err.message); }
   };
 
-  return (
-    <div className="app">
+  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
+  return (
+    <div className="app-shell">
+      {/* Fixed sidebar */}
       <Sidebar
-        onTransactionClick={scrollToTransactions}
-        onAnalyticsClick={scrollToBudget}
-        onReportsClick={scrollToReports}
-        onListClick={scrollToPreview}
-        onInfoClick={scrollToInsights}
-        onInvestmentsClick={scrollToChart} // 🔥 NEW
+        onTransactionClick={() => scrollTo("transactions")}
+        onAnalyticsClick={() => scrollTo("analytics")}
+        onReportsClick={() => scrollTo("reports")}
+        onListClick={() => scrollTo("budget")}
+        onInfoClick={() => scrollTo("insights")}
+        onInvestmentsClick={() => scrollTo("analytics")}
+        onStatementClick={() => scrollTo("statements")}
       />
 
-      <div className="main">
+      {/* Right progress rail */}
+      
 
-        <Topbar onAddClick={scrollToForm} />
+      {/* Main scrollable content */}
+      <main className="main-content">
+
+        {/* 1. HERO */}
+        <section id="hero">
+          <Topbar onAddClick={() => { setShowAddForm(true); scrollTo("add-form"); }} />
+        </section>
+
+        {/* 2. STATS */}
         <Stats data={data} />
 
-        <div className="mid-row">
+        {/* 3. QUICK ACTIONS */}
+        <section id="quick-actions">
+          <QuickActions
+            onAddClick={() => { setShowAddForm(true); scrollTo("add-form"); }}
+            onStatementClick={() => scrollTo("statements")}
+            onReportsClick={() => scrollTo("reports")}
+            onAnalyticsClick={() => scrollTo("analytics")}
+          />
+        </section>
 
-          {/* LEFT */}
-          <div className="chart-card">
+        {/* 4. ANALYTICS */}
+        <section id="analytics">
+          <AnalyticsOverview transactions={transactions} />
+        </section>
 
-            {/* 🔥 CHART TARGET */}
-            <div
-              ref={chartRef}
-              style={{
-                ...(activeSection === "chart" ? glowStyle : {}),
-                borderRadius: "12px"
-              }}
-            >
-            
-              <MonthlyChart transactions={transactions} />
-            </div>
+        {/* 5. BUDGET TRACKER */}
+        <section id="budget">
+          <BudgetTracker transactions={transactions} />
+        </section>
 
-            {/* TABLE PREVIEW */}
-            <div
-              ref={previewRef}
-              style={{
-                ...(activeSection === "preview" ? glowStyle : {}),
-                borderRadius: "12px",
-                marginTop: "20px"
-              }}
-            >
-              <TablePreview transactions={transactions} />
-            </div>
+        {/* 6. RECENT TRANSACTIONS */}
+        <section id="transactions">
+          <TransactionList
+            transactions={transactions}
+            handleDelete={handleDelete}
+          />
+        </section>
 
-          </div>
-
-          {/* RIGHT */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-
-            <div
-              ref={budgetRef}
-              style={{
-                ...(activeSection === "budget" ? glowStyle : {}),
-                borderRadius: "12px"
-              }}
-            >
-              <BudgetTracker transactions={transactions} />
-            </div>
-
-            <div
-              ref={insightRef}
-              style={{
-                ...(activeSection === "insights" ? glowStyle : {}),
-                borderRadius: "12px"
-              }}
-            >
-              <CategoryChart transactions={transactions} data={data} />
-            </div>
-
-            <div
-              ref={reportRef}
-              style={{
-                ...(activeSection === "reports" ? glowStyle : {}),
-                borderRadius: "12px"
-              }}
-            >
-              <Reports transactions={transactions} />
-            </div>
-
-          </div>
-
-        </div>
-
-        <div className="bottom-row">
-
-          <div
-            ref={transactionRef}
-            style={{
-              ...(activeSection === "transactions" ? glowStyle : {}),
-              borderRadius: "12px"
-            }}
-          >
-            <TransactionList
-              transactions={[...transactions].sort(
-                (a, b) => new Date(b.date) - new Date(a.date)
-              )}
-              handleDelete={handleDelete}
-            />
-          </div>
-
-          <div ref={formRef}>
+        {/* ADD FORM (shown on demand) */}
+        {showAddForm && (
+          <section id="add-form">
             <AddTransactionForm
               form={form}
               setForm={setForm}
               handleAdd={handleAdd}
             />
+          </section>
+        )}
+
+        {/* 7. AI INSIGHTS */}
+        <section id="insights">
+          <AIInsights transactions={transactions} data={data} />
+        </section>
+
+        {/* 8. BANK STATEMENT IMPORT */}
+        <section id="statements">
+          <div className="section">
+            <div className="section-header">
+              <h2 className="section-title">Bank Statement Import</h2>
+            </div>
+            <StatementUpload onImportSuccess={fetchData} />
           </div>
+        </section>
 
-        </div>
+        {/* 9. REPORTS */}
+        <section id="reports">
+          <Reports transactions={transactions} />
+        </section>
 
-      </div>
+        {/* 10. FOOTER */}
+        <Footer />
+      </main>
     </div>
   );
 }

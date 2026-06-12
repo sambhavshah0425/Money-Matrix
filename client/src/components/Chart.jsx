@@ -9,8 +9,8 @@ function Chart({ data }) {
   const COLORS = ["#22c55e", "#ef4444"];
 
   return (
-    <div className="card" style={{ marginTop: "20px", textAlign: "center" }}>
-  <h3 style={{ marginBottom: "10px" }}>Overview</h3>
+    <div className="card glass-card" style={{ marginTop: "20px", textAlign: "center" }}>
+  <h3>Overview</h3>
 
   <PieChart width={350} height={280}>
         <Pie
@@ -29,9 +29,10 @@ animationDuration={800}
 
        <Tooltip
   contentStyle={{
-    backgroundColor: "#020617",
-    border: "1px solid #38bdf8",
-    borderRadius: "10px",
+    backgroundColor: "rgba(2,6,23,0.9)",
+    border: "1px solid rgba(56,189,248,0.4)",
+    borderRadius: "12px",
+    backdropFilter: "blur(8px)",
     color: "white",
   }}
 />

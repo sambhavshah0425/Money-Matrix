@@ -55,18 +55,12 @@ function CategoryChart({ transactions, data }) {
   }
 
   return (
-    <div
-      style={{
-        padding: "20px",
-        background: "#020617",
-        borderRadius: "16px",
-      }}
-    >
-      <h3 style={{ marginBottom: "10px" }}>Smart Insights</h3>
+    <div className="glass-card">
+      <h3>Smart Insights</h3>
 
-      <div style={{ fontSize: "14px", color: "#e2e8f0" }}>
+      <div>
         {insights.map((item, index) => (
-          <p key={index} style={{ marginBottom: "8px" }}>
+          <p key={index} className="insight-item">
             {item}
           </p>
         ))}

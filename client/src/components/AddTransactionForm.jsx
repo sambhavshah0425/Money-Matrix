@@ -1,10 +1,8 @@
-import { useState } from "react";
-
 function AddTransactionForm({ form, setForm, handleAdd }) {
   return (
-    <div className="add-card">
+    <div className="add-card glass-card">
       <h2>Add Transaction</h2>
-      <p className="sub">Record a new entry</p>
+      <p className="sub glass-sub">Record a new entry</p>
 
       {/* TYPE TOGGLE */}
       <div className="type-toggle">
@@ -48,9 +46,10 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
       >
         <div className="form-grid">
           {/* AMOUNT */}
-          <div>
-            <label>AMOUNT (₹)</label>
+          <div className="field-group">
+            <label className="field-label">AMOUNT (₹)</label>
             <input
+              className="field-input"
               type="number"
               placeholder="0.00"
               value={form.amount || ""}
@@ -64,9 +63,10 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
           </div>
 
           {/* DATE */}
-          <div>
-            <label>DATE</label>
+          <div className="field-group">
+            <label className="field-label">DATE</label>
             <input
+              className="field-input"
               type="date"
               value={form.date || ""}
               onChange={(e) =>
@@ -79,9 +79,10 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
           </div>
 
           {/* CATEGORY */}
-          <div>
-            <label>CATEGORY</label>
+          <div className="field-group">
+            <label className="field-label">CATEGORY</label>
             <select
+              className="field-select"
               value={form.category}
               onChange={(e) =>
                 setForm({
@@ -99,9 +100,10 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
           </div>
 
           {/* PAYMENT MODE */}
-          <div>
-            <label>PAYMENT MODE</label>
+          <div className="field-group">
+            <label className="field-label">PAYMENT MODE</label>
             <select
+              className="field-select"
               value={form.paymentMode || "Cash"}
               onChange={(e) =>
                 setForm({
@@ -118,9 +120,10 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
         </div>
 
         {/* DESCRIPTION */}
-        <div>
-          <label>DESCRIPTION</label>
+        <div className="field-group">
+          <label className="field-label">DESCRIPTION</label>
           <input
+            className="field-input"
             placeholder="e.g. Lunch at office"
             value={form.description || ""}
             onChange={(e) =>
@@ -133,7 +136,7 @@ function AddTransactionForm({ form, setForm, handleAdd }) {
         </div>
 
         {/* SUBMIT BUTTON */}
-        <button type="submit" className="add-btn">
+        <button type="submit" className="add-btn btn-primary">
           + Add Transaction
         </button>
       </form>

@@ -23,47 +23,29 @@ function TablePreview({ transactions }) {
   );
 
   return (
-    <div style={{
-      marginTop: "20px",
-      padding: "20px",
-      background: "#020617",
-      borderRadius: "16px",
-    }}>
-      <h3 style={{ marginBottom: "10px" }}>📊 Transactions Preview</h3>
+    <div className="glass-card" style={{ marginTop: "20px" }}>
+      <h3>📊 Transactions Preview</h3>
 
       {/* 🔍 SEARCH */}
       <input
         type="text"
+        className="field-input"
         placeholder="🔍 Search category or description..."
         value={search}
         onChange={(e) => {
           setSearch(e.target.value);
           setCurrentPage(1); // reset page on search
         }}
-        style={{
-          width: "100%",
-          padding: "10px",
-          marginBottom: "15px",
-          borderRadius: "10px",
-          border: "1px solid #1e293b",
-          background: "#020617",
-          color: "white",
-        }}
+        style={{ marginBottom: "16px" }}
       />
 
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          
+      <div className="table-wrap">
+        <table className="premium-table">
+
           <thead>
-            <tr style={{ background: "#0f172a" }}>
+            <tr>
               {["Amount", "Type", "Category", "Date", "Description"].map((h) => (
-                <th key={h} style={{
-                  padding: "12px",
-                  textAlign: "left",
-                  borderBottom: "1px solid #1e293b",
-                  color: "#94a3b8",
-                  fontSize: "13px",
-                }}>
+                <th key={h}>
                   {h}
                 </th>
               ))}
@@ -72,31 +54,27 @@ function TablePreview({ transactions }) {
 
           <tbody>
             {paginatedData.length === 0 ? (
-              <tr>
-                <td colSpan="5" style={{
-                  padding: "15px",
-                  textAlign: "center",
-                  color: "#94a3b8"
-                }}>
+              <tr className="empty-row">
+                <td colSpan="5">
                   😕 No matching transactions
                 </td>
               </tr>
             ) : (
               paginatedData.map((t, i) => (
-                <tr key={i} style={{ borderBottom: "1px solid #1e293b" }}>
-                  <td style={{ padding: "10px" }}>₹{t.amount}</td>
+                <tr key={i}>
+                  <td>₹{t.amount}</td>
 
-                  <td style={{ padding: "10px", color: t.type === "income" ? "#22c55e" : "#ef4444" }}>
+                  <td style={{ color: t.type === "income" ? "#22c55e" : "#ef4444" }}>
                     {t.type}
                   </td>
 
-                  <td style={{ padding: "10px" }}>{t.category}</td>
+                  <td>{t.category}</td>
 
-                  <td style={{ padding: "10px" }}>
+                  <td>
                     {new Date(t.date).toISOString().split("T")[0]}
                   </td>
 
-                  <td style={{ padding: "10px" }}>
+                  <td>
                     {t.description || "-"}
                   </td>
                 </tr>
@@ -109,17 +87,11 @@ function TablePreview({ transactions }) {
 
       {/* 🔥 PAGINATION UI */}
       {totalPages > 1 && (
-        <div style={{
-          marginTop: "15px",
-          display: "flex",
-          justifyContent: "center",
-          gap: "10px",
-          flexWrap: "wrap"
-        }}>
+        <div className="pagination">
           {/* PREV */}
           <button
             onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-            style={btnStyle}
+            className="btn-ghost"
           >
             Prev
           </button>
@@ -129,10 +101,7 @@ function TablePreview({ transactions }) {
             <button
               key={i}
               onClick={() => setCurrentPage(i + 1)}
-              style={{
-                ...btnStyle,
-                background: currentPage === i + 1 ? "#1e3a8a" : "#020617",
-              }}
+              className={`btn-ghost${currentPage === i + 1 ? " active" : ""}`}
             >
               {i + 1}
             </button>
@@ -143,7 +112,7 @@ function TablePreview({ transactions }) {
             onClick={() =>
               setCurrentPage((p) => Math.min(p + 1, totalPages))
             }
-            style={btnStyle}
+            className="btn-ghost"
           >
             Next
           </button>
@@ -152,15 +121,5 @@ function TablePreview({ transactions }) {
     </div>
   );
 }
-
-// 🔥 BUTTON STYLE
-const btnStyle = {
-  padding: "6px 12px",
-  borderRadius: "8px",
-  border: "1px solid #1e293b",
-  background: "#020617",
-  color: "white",
-  cursor: "pointer",
-};
 
 export default TablePreview;

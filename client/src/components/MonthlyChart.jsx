@@ -29,9 +29,9 @@ function MonthlyChart({ transactions }) {
   const chartData = Object.values(monthlyData);
 
   return (
-    <div className="card" style={{ marginTop: "20px" }}>
-      <h3 style={{ marginBottom: "10px" }}>Income vs Expenses</h3>
-      <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "20px" }}>
+    <div className="card glass-card" style={{ marginTop: "20px" }}>
+      <h3>Income vs Expenses</h3>
+      <p className="glass-sub">
         Monthly comparison — 2026
       </p>
 
@@ -39,7 +39,7 @@ function MonthlyChart({ transactions }) {
         <BarChart data={chartData} barGap={8}>
           
           {/* Grid */}
-          <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
 
           {/* X Axis */}
           <XAxis 
@@ -57,12 +57,13 @@ function MonthlyChart({ transactions }) {
           {/* Tooltip */}
           <Tooltip
             contentStyle={{
-              backgroundColor: "#020617",
-              border: "1px solid #38bdf8",
-              borderRadius: "10px",
+              backgroundColor: "rgba(2,6,23,0.9)",
+              border: "1px solid rgba(56,189,248,0.4)",
+              borderRadius: "12px",
+              backdropFilter: "blur(8px)",
               color: "white",
             }}
-            cursor={{ fill: "rgba(56,189,248,0.1)" }}
+            cursor={{ fill: "rgba(56,189,248,0.08)" }}
           />
 
           {/* 💚 Income */}

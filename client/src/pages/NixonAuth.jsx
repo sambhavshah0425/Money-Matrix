@@ -1,6 +1,66 @@
 import api from "../api/axios";
 import { useState } from "react";
+import "./NixonAuth.css";
+
 const API = import.meta.env.VITE_API_URL;
+
+function FieldIcon({ children }) {
+  return <span className="ma-field-icon" aria-hidden="true">{children}</span>;
+}
+
+function AuthField({
+  label,
+  type = "text",
+  value,
+  onChange,
+  required = true,
+  icon,
+  rightElement,
+}) {
+  return (
+    <div className={`ma-field-wrapper slide-element${value ? " field-filled" : ""}`}>
+      <input
+        type={type}
+        value={value}
+        onChange={onChange}
+        required={required}
+        autoComplete={type === "password" ? "current-password" : type === "email" ? "email" : "off"}
+      />
+      <label>{label}</label>
+      {rightElement ?? (icon ? <FieldIcon>{icon}</FieldIcon> : null)}
+    </div>
+  );
+}
+
+const UserIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </svg>
+);
+
+const MailIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+  </svg>
+);
+
+const EyeIcon = ({ open }) =>
+  open ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+      <line x1="2" y1="2" x2="22" y2="22" />
+    </svg>
+  );
+
 export default function NixonAuth() {
   const [mode, setMode] = useState("signup");
 
@@ -19,7 +79,6 @@ export default function NixonAuth() {
   const set = (key) => (e) =>
     setForm({ ...form, [key]: e.target.value });
 
-  // ✅ MAIN SUBMIT FUNCTION (FIXED)
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -45,24 +104,22 @@ export default function NixonAuth() {
 
       const res = await api.post(url, payload);
 
-      // ✅ LOGIN SUCCESS
       if (mode === "login") {
-       sessionStorage.setItem("token", res.data.token);
+        sessionStorage.setItem("token", res.data.token);
         console.log("TOKEN SAVED:", res.data.token);
 
         setSubmitted(true);
 
         setTimeout(() => {
-          window.location.reload(); // go dashboard
+          window.location.reload();
         }, 1000);
       }
 
-      // ✅ SIGNUP SUCCESS
       if (mode === "signup") {
         setSubmitted(true);
 
         setTimeout(() => {
-          setMode("login"); // switch to login
+          setMode("login");
           setSubmitted(false);
         }, 1200);
       }
@@ -74,140 +131,154 @@ export default function NixonAuth() {
     }
   };
 
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#000",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: "sans-serif",
-      }}
+  const switchToSignup = (e) => {
+    e.preventDefault();
+    setMode("signup");
+    setSubmitted(false);
+  };
+
+  const switchToLogin = (e) => {
+    e.preventDefault();
+    setMode("login");
+    setSubmitted(false);
+  };
+
+  const passwordToggle = (
+    <button
+      type="button"
+      className="ma-toggle-pass"
+      onClick={() => setShowPass(!showPass)}
+      aria-label={showPass ? "Hide password" : "Show password"}
     >
-      <div
-        style={{
-          background: "#0b1220",
-          padding: "25px",
-          borderRadius: "16px",
-          width: "350px",
-          color: "white",
-        }}
-      >
-        <h2 style={{ textAlign: "center" }}>
-          {mode === "signup" ? "Sign Up" : "Login"}
-        </h2>
+      <EyeIcon open={showPass} />
+    </button>
+  );
 
-        {submitted && (
-          <p style={{ textAlign: "center", color: "lightgreen" }}>
-            {mode === "signup"
-              ? "Account created!"
-              : "Login successful!"}
-          </p>
-        )}
+  return (
+    <div className="ma-page">
+      <div className="ma-brand">
+        <div className="ma-brand-icon" aria-hidden="true">💎</div>
+        <span className="ma-brand-text">Money Matrix</span>
+      </div>
 
-        <form onSubmit={handleSubmit}>
-          {mode === "signup" && (
-            <>
-              <input
-                placeholder="First Name"
-                value={form.firstName}
-                onChange={set("firstName")}
-                required
-                style={inputStyle}
-              />
+      <div className={`ma-auth-wrapper${mode === "signup" ? " toggled" : ""}`}>
+        <div className="ma-background-shape" aria-hidden="true" />
+        <div className="ma-secondary-shape" aria-hidden="true" />
 
-              <input
-                placeholder="Last Name"
-                value={form.lastName}
-                onChange={set("lastName")}
-                required
-                style={inputStyle}
-              />
-            </>
+        {/* ── Login panel ─────────────────────────────────────── */}
+        <div className="ma-credentials-panel signin">
+          <h2 className="slide-element">Login</h2>
+
+          {submitted && mode === "login" && (
+            <p className="ma-success-banner">Login successful!</p>
           )}
 
-          <input
-            type="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={set("email")}
-            required
-            style={inputStyle}
-          />
+          <form onSubmit={handleSubmit}>
+            <AuthField
+              label="Email"
+              type="email"
+              value={form.email}
+              onChange={set("email")}
+              icon={<MailIcon />}
+            />
 
-          <div style={{ position: "relative" }}>
-            <input
+            <AuthField
+              label="Password"
               type={showPass ? "text" : "password"}
-              placeholder="Password"
               value={form.password}
               onChange={set("password")}
-              required
-              style={{ ...inputStyle, paddingRight: "40px" }}
+              rightElement={passwordToggle}
             />
-            <button
-              type="button"
-              onClick={() => setShowPass(!showPass)}
-              style={eyeBtn}
-            >
-              👁
-            </button>
-          </div>
 
-         
+            <div className="ma-field-wrapper slide-element">
+              <button className="ma-submit-button" type="submit">
+                Login
+              </button>
+            </div>
 
-          <button type="submit" style={btnStyle}>
-            {mode === "signup" ? "Sign Up" : "Login"}
-          </button>
-        </form>
+            <div className="ma-switch-link slide-element">
+              <p>
+                Don&apos;t have an account?
+                <br />
+                <a href="#" className="register-trigger" onClick={switchToSignup}>
+                  Sign Up
+                </a>
+              </p>
+            </div>
+          </form>
+        </div>
 
-        <p style={{ textAlign: "center", marginTop: "10px" }}>
-          {mode === "signup"
-            ? "Already have an account?"
-            : "Don't have an account?"}{" "}
-          <span
-            style={{ color: "#4ea1ff", cursor: "pointer" }}
-            onClick={() =>
-              setMode(mode === "signup" ? "login" : "signup")
-            }
-          >
-            {mode === "signup" ? "Login" : "Sign Up"}
-          </span>
-        </p>
+        <div className="ma-welcome-section signin">
+          <h2 className="slide-element">Welcome Back</h2>
+          <p className="slide-element">
+            Continue tracking your expenses and financial goals.
+          </p>
+        </div>
+
+        {/* ── Register panel ──────────────────────────────────── */}
+        <div className="ma-credentials-panel signup">
+          <h2 className="slide-element">Register</h2>
+
+          {submitted && mode === "signup" && (
+            <p className="ma-success-banner">Account created!</p>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <AuthField
+              label="First Name"
+              value={form.firstName}
+              onChange={set("firstName")}
+              icon={<UserIcon />}
+            />
+
+            <AuthField
+              label="Last Name"
+              value={form.lastName}
+              onChange={set("lastName")}
+              icon={<UserIcon />}
+            />
+
+            <AuthField
+              label="Email"
+              type="email"
+              value={form.email}
+              onChange={set("email")}
+              icon={<MailIcon />}
+            />
+
+            <AuthField
+              label="Password"
+              type={showPass ? "text" : "password"}
+              value={form.password}
+              onChange={set("password")}
+              rightElement={passwordToggle}
+            />
+
+            <div className="ma-field-wrapper slide-element">
+              <button className="ma-submit-button" type="submit">
+                Register
+              </button>
+            </div>
+
+            <div className="ma-switch-link slide-element">
+              <p>
+                Already have an account?
+                <br />
+                <a href="#" className="login-trigger" onClick={switchToLogin}>
+                  Sign In
+                </a>
+              </p>
+            </div>
+          </form>
+        </div>
+
+        <div className="ma-welcome-section signup">
+          <h2 className="slide-element">Start Your Financial Journey</h2>
+          <p className="slide-element">
+            Track spending, import statements, and gain financial insights.
+          </p>
+        </div>
       </div>
     </div>
   );
 }
-
-// 🎨 styles
-const inputStyle = {
-  width: "100%",
-  padding: "10px",
-  margin: "8px 0",
-  borderRadius: "8px",
-  border: "1px solid #1e3a8a",
-  background: "#020617",
-  color: "white",
-};
-
-const btnStyle = {
-  width: "100%",
-  padding: "12px",
-  marginTop: "10px",
-  borderRadius: "10px",
-  border: "none",
-  background: "linear-gradient(135deg, #22d3ee, #3b82f6)",
-  fontWeight: "bold",
-  cursor: "pointer",
-};
-
-const eyeBtn = {
-  position: "absolute",
-  right: "10px",
-  top: "50%",
-  transform: "translateY(-50%)",
-  background: "none",
-  border: "none",
-  cursor: "pointer",
-  color: "white",
-};

@@ -17,11 +17,11 @@ function Preferences() {
   }, [darkMode]);
 
   return (
-    <div style={{ padding: "20px", background: "#020617", borderRadius: "16px" }}>
-      <h3 style={{ marginBottom: "15px" }}>⚙️ Preferences</h3>
+    <div className="glass-card">
+      <h3>⚙️ Preferences</h3>
 
       <div>
-        <label style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+        <label className="pref-toggle-row">
           🌙 Dark Mode
           <input
             type="checkbox"
