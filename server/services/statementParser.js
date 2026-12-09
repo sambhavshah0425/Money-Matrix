@@ -278,7 +278,6 @@ async function parsePDF(filePath, password) {
         }
 
         // Debug: log first 800 chars so we can tune the parser if needed
-        console.log("[parsePDF] Raw text preview:\n" + fullText.slice(0, 800));
 
         // Columnar statements (Bank of Baroda etc.: Sr no | Date | Value date |
         // Description | Cheque | Debit | Credit | Balance) need geometry-based

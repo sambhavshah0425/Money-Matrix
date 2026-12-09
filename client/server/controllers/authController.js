@@ -5,7 +5,6 @@ const jwt = require("jsonwebtoken");
 // 🔹 LOGIN
 exports.login = async (req, res) => {
   try {
-    console.log("LOGIN BODY:", req.body);
 
     const { email, password } = req.body;
 
@@ -51,7 +50,6 @@ exports.login = async (req, res) => {
 // 🔹 REGISTER
 exports.register = async (req, res) => {
   try {
-    console.log("REGISTER BODY:", req.body);
 
     const { name, email, password } = req.body;
 
