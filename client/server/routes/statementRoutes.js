@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const fs = require("fs");
 const path = require("path");
+const fs = require("fs");
 const multer = require("multer");
 const authMiddleware = require("../middleware/authMiddleware");
 
@@ -26,6 +27,8 @@ const ALLOWED_MIMES = new Set([
 ]);
 
 const ALLOWED_EXTS = new Set([".pdf", ".csv", ".xlsx", ".xls"]);
+
+const UPLOAD_DIR = path.join(__dirname, "../uploads");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -66,7 +69,12 @@ const upload = multer({
 router.post(
   "/upload",
   authMiddleware,
-  upload.single("statement"),
+  (req, res, next) =>
+    upload.single("statement")(req, res, (err) => {
+      // Return JSON (not an HTML 500) so the UI can show the real reason
+      if (err) return res.status(400).json({ message: err.message || "Upload failed." });
+      next();
+    }),
   uploadStatement
 );
 
