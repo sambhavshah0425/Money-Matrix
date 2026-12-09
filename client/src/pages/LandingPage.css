@@ -2,14 +2,20 @@
    Money Matrix — Landing Page (Smoky Plum-Charcoal & Dusty Mauve)
    ================================================================ */
 
+html {
+  scroll-behavior: smooth;
+}
+
 .lp-root {
+  --scroll-y: 0px;
+  --scroll-p: 0;
   font-family: "Geist", system-ui, sans-serif;
   background:
     radial-gradient(ellipse 75% 40% at 50% 0%, rgba(200, 162, 184, 0.16) 0%, transparent 65%),
     #1b161a;
   color: #f6f2f4;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .lp-skip-link {
@@ -35,6 +41,20 @@
   padding: 0 24px;
 }
 
+/* Scroll Progress Hairline */
+.lp-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #c8a2b8;
+  transform-origin: left center;
+  z-index: 1600;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
 /* Floating Pill Navbar (B7) */
 .lp-nav-wrap {
   position: sticky;
@@ -55,6 +75,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-nav.lp-nav--scrolled {
+  border-color: rgba(200, 162, 184, 0.28);
 }
 
 .lp-nav-logo {
@@ -166,6 +192,7 @@
     opacity: 0;
     transform: translateY(24px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -182,7 +209,7 @@
 
 /* Hero */
 .lp-hero {
-  padding: 64px 0 48px;
+  padding: 64px 0 56px;
 }
 
 .lp-hero-inner {
@@ -197,6 +224,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  transform: translate3d(0, calc(var(--scroll-p) * 36px), 0);
+  will-change: transform;
 }
 
 .lp-hero-headline {
@@ -245,25 +274,83 @@
   gap: 8px;
 }
 
-/* Hero Workspace Preview Frame */
+/* 3D Interactive Hero Stage & Card */
+.lp-3d-stage {
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  transform: translate3d(0, calc(var(--scroll-p) * -90px), 0);
+  will-change: transform;
+}
+
 .lp-preview-card {
+  position: relative;
   background:
     radial-gradient(circle at 85% 15%, rgba(200, 162, 184, 0.24) 0%, transparent 55%),
     #0e0c0e;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 20px;
-  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  overflow: hidden;
+}
+
+.lp-preview-card:hover {
+  border-color: rgba(200, 162, 184, 0.36);
+}
+
+.lp-3d-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-3d-layer-mid {
+  transform: translateZ(18px);
+  transform-style: preserve-3d;
+}
+
+.lp-3d-layer-high {
+  transform: translateZ(30px);
+  transform-style: preserve-3d;
 }
 
 .lp-preview-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lp-preview-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #171316;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lp-preview-tab {
+  padding: 5px 12px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 500;
   color: #968d93;
+}
+
+.lp-preview-tab.active {
+  background: linear-gradient(90deg, rgba(200, 162, 184, 0.42), rgba(200, 162, 184, 0.16));
+  border: 1px solid rgba(200, 162, 184, 0.35);
+  color: #f6f2f4;
 }
 
 .lp-preview-grid {
@@ -274,9 +361,15 @@
 
 .lp-mini-box {
   padding: 14px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #171316;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-mini-box:hover {
+  border-color: rgba(200, 162, 184, 0.35);
 }
 
 .lp-mini-label {
@@ -305,6 +398,75 @@
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.lp-mini-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.lp-mini-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Scroll-Driven Horizontal Pill Track */
+.lp-scroll-track-wrap {
+  padding: 20px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(14, 12, 14, 0.55);
+  overflow: hidden;
+}
+
+.lp-scroll-track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  transform: translate3d(calc(40px - var(--scroll-p) * 320px), 0, 0);
+  will-change: transform;
+}
+
+.lp-track-chip {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #171316;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfc6cb;
+  font-size: 13px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lp-track-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #c8a2b8;
+}
+
+/* Scroll Reveal Animations (B7: transform & opacity only) */
+.lp-reveal {
+  opacity: 0;
+  transform: translate3d(0, 44px, 0) rotateX(6deg) scale(0.97);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.lp-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotateX(0deg) scale(1);
 }
 
 /* Sections */
@@ -341,11 +503,12 @@
   text-wrap: pretty;
 }
 
-/* Benefits Bento */
+/* Benefits Bento (with 3D hover lift) */
 .lp-benefits-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
+  perspective: 1000px;
 }
 
 .lp-benefit-card {
@@ -356,10 +519,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lp-benefit-card:hover {
-  border-color: rgba(200, 162, 184, 0.35);
+  border-color: rgba(200, 162, 184, 0.38);
+  transform: translateY(-6px) rotateX(3deg);
 }
 
 .lp-benefit-icon {
@@ -418,6 +585,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  perspective: 1000px;
 }
 
 .lp-step-card {
@@ -425,6 +593,14 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
   padding: 24px;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-step-card:hover {
+  border-color: rgba(200, 162, 184, 0.35);
+  transform: translateY(-4px);
 }
 
 .lp-step-num {
@@ -448,6 +624,11 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
   overflow: hidden;
+  transition: border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-faq-item:hover {
+  border-color: rgba(200, 162, 184, 0.28);
 }
 
 .lp-faq-btn {
@@ -512,23 +693,26 @@
 }
 
 @media (max-width: 960px) {
-  .lp-hero-inner,
   .lp-benefits-grid {
     grid-template-columns: 1fr 1fr;
   }
+
   .lp-hero-inner {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
+
   .lp-nav-links,
   .lp-nav-actions {
     display: none;
   }
+
   .lp-mobile-toggle {
     display: inline-flex;
   }
+
   .lp-benefits-grid,
   .lp-steps-grid {
     grid-template-columns: 1fr;
@@ -536,8 +720,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
   .lp-reveal-word {
     opacity: 1;
+    transition: none;
+  }
+
+  .lp-preview-card,
+  .lp-benefit-card,
+  .lp-step-card {
+    transform: none !important;
     transition: none;
   }
 }

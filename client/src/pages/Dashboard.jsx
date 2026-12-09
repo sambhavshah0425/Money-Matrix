@@ -36,6 +36,9 @@ function Dashboard({ user, onUserUpdate, onLogout }) {
   const [savingsGoal, setSavingsGoal] = useState(String(user?.monthlySavingsGoal || 0));
   const [savingProfile, setSavingProfile] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changingPass, setChangingPass] = useState(false);
 
   const [form, setForm] = useState({
     amount: "",
@@ -230,9 +233,30 @@ function Dashboard({ user, onUserUpdate, onLogout }) {
     }
   };
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setChangingPass(true);
+    setSettingsMsg("");
+    try {
+      await api.put("/auth/change-password", {
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setSettingsMsg("Password changed successfully.");
+    } catch (err) {
+      setSettingsMsg(err.response?.data?.message || "Failed to change password.");
+    } finally {
+      setChangingPass(false);
+    }
+  };
+
   const openSettingsModal = () => {
     setProfileName(user?.name || "");
     setSavingsGoal(String(user?.monthlySavingsGoal || 0));
+    setCurrentPassword("");
+    setNewPassword("");
     setSettingsMsg("");
     setShowSettings(true);
   };
@@ -396,7 +420,7 @@ function Dashboard({ user, onUserUpdate, onLogout }) {
             </div>
             {settingsMsg && (
               <div
-                className={settingsMsg.includes("Failed") ? "error-banner" : "insight-card"}
+                className={settingsMsg.toLowerCase().includes("fail") || settingsMsg.toLowerCase().includes("incorrect") || settingsMsg.toLowerCase().includes("must") ? "error-banner" : "insight-card"}
                 style={{ marginBottom: 14 }}
               >
                 {settingsMsg}
@@ -427,6 +451,46 @@ function Dashboard({ user, onUserUpdate, onLogout }) {
               </div>
               <button type="submit" className="btn-primary" disabled={savingProfile}>
                 {savingProfile ? "Saving..." : "Save Settings"}
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleChangePassword}
+              style={{
+                marginTop: 20,
+                paddingTop: 18,
+                borderTop: "1px solid var(--border)",
+              }}
+            >
+              <p className="card-subtitle" style={{ marginBottom: 10, fontWeight: 600 }}>
+                CHANGE PASSWORD
+              </p>
+              <div className="field-group">
+                <label>CURRENT PASSWORD</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field-group">
+                <label>NEW PASSWORD (MIN 6 CHARS)</label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                className="pill-btn"
+                style={{ width: "100%", justifyContent: "center" }}
+                disabled={changingPass}
+              >
+                {changingPass ? "Updating..." : "Update Password"}
               </button>
             </form>
           </div>

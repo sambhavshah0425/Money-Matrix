@@ -49,18 +49,111 @@ const FAQS = [
   },
 ];
 
+function RevealBlock({ children, className = "", delay = 0 }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || visible) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.14 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  return (
+    <div
+      ref={ref}
+      className={`lp-reveal${visible ? " is-visible" : ""} ${className}`}
+      style={{ transitionDelay: `${delay}ms` }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function LandingPage({ onGetStarted }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
   const [legalDoc, setLegalDoc] = useState(null);
+  const [previewTab, setPreviewTab] = useState("overview");
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 80, gy: 15, hover: false });
+  const [scrollState, setScrollState] = useState({ progress: 0, scrolled: false });
+
   const [revealedCount, setRevealedCount] = useState(() =>
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? TAGLINE_WORDS.length
       : 0
   );
+  const rootRef = useRef(null);
   const taglineRef = useRef(null);
 
+  // Throttled 60fps scroll driver updating CSS variables directly on .lp-root
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+
+    let rafId = null;
+    const updateScroll = () => {
+      rafId = null;
+      const y =
+        window.scrollY ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop ||
+        0;
+      const docHeight = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const progress = Math.min(1, Math.max(0, y / docHeight));
+
+      if (rootRef.current) {
+        rootRef.current.style.setProperty("--scroll-y", `${y}px`);
+        rootRef.current.style.setProperty("--scroll-p", progress.toFixed(4));
+      }
+
+      setScrollState((prev) => {
+        const nextScrolled = y > 24;
+        if (
+          Math.abs(prev.progress - progress) < 0.002 &&
+          prev.scrolled === nextScrolled
+        ) {
+          return prev;
+        }
+        return { progress, scrolled: nextScrolled };
+      });
+    };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateScroll);
+      }
+    };
+
+    updateScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.body.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      document.body.removeEventListener("scroll", onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  // Word-by-word tagline reveal (B11)
   useEffect(() => {
     const el = taglineRef.current;
     if (!el) return;
@@ -93,20 +186,49 @@ export default function LandingPage({ onGetStarted }) {
     };
   }, []);
 
+  const handleCardPointerMove = (e) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const ry = (px - 0.5) * 12; // -6deg to +6deg
+    const rx = (0.5 - py) * 10; // -5deg to +5deg
+    setTilt({
+      rx,
+      ry,
+      gx: Math.round(px * 100),
+      gy: Math.round(py * 100),
+      hover: true,
+    });
+  };
+
+  const resetCardTilt = () => {
+    setTilt({ rx: 0, ry: 0, gx: 80, gy: 15, hover: false });
+  };
+
   const scrollTo = (id) => {
     setMobileMenuOpen(false);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <div className="lp-root">
+    <div ref={rootRef} className="lp-root">
+      <div
+        className="lp-scroll-progress"
+        style={{ transform: `scaleX(${scrollState.progress})` }}
+        aria-hidden="true"
+      />
+
       <a href="#main-content" className="lp-skip-link">
         Skip to content
       </a>
 
       {/* Floating Pill Navbar */}
       <div className="lp-nav-wrap">
-        <nav className="lp-nav" aria-label="Primary navigation">
+        <nav
+          className={`lp-nav${scrollState.scrolled ? " lp-nav--scrolled" : ""}`}
+          aria-label="Primary navigation"
+        >
           <div className="lp-nav-logo">
             <div className="lp-nav-logo-icon">
               <BrandMark size={17} />
@@ -219,61 +341,171 @@ export default function LandingPage({ onGetStarted }) {
                 </div>
               </div>
 
-              {/* Workspace Preview Card */}
-              <div className="lp-preview-card" aria-label="Sample workspace layout preview">
-                <div className="lp-preview-head">
-                  <span>Workspace overview</span>
-                  <span style={{ color: "#c8a2b8" }}>INR Ledger</span>
-                </div>
+              {/* Interactive 3D Workspace Preview Card */}
+              <div className="lp-3d-stage">
+                <div
+                  className="lp-preview-card"
+                  aria-label="Interactive 3D workspace preview"
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={resetCardTilt}
+                  style={{
+                    transform: tilt.hover
+                      ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.015)`
+                      : `rotateX(${(scrollState.progress * 10 - 2).toFixed(2)}deg) rotateY(${(-4 + scrollState.progress * 8).toFixed(2)}deg)`,
+                  }}
+                >
+                  <div
+                    className="lp-3d-glare"
+                    style={{
+                      opacity: tilt.hover ? 1 : 0.45,
+                      background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(200, 162, 184, 0.22) 0%, transparent 55%)`,
+                    }}
+                  />
 
-                <div className="lp-preview-grid">
-                  <div className="lp-mini-box">
-                    <div className="lp-mini-label">Total Balance</div>
-                    <div className="lp-mini-val">₹1,42,860.45</div>
-                  </div>
-                  <div className="lp-mini-box">
-                    <div className="lp-mini-label">Monthly Savings</div>
-                    <div className="lp-mini-val" style={{ color: "#6ee7b7" }}>
-                      ₹42,860.45
+                  <div className="lp-preview-head lp-3d-layer-mid">
+                    <div className="lp-preview-tabs" role="tablist" aria-label="Preview mode">
+                      {[
+                        { id: "overview", label: "Overview" },
+                        { id: "statement", label: "Statement" },
+                        { id: "budgets", label: "Budgets" },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={previewTab === t.id}
+                          className={`lp-preview-tab${previewTab === t.id ? " active" : ""}`}
+                          onClick={() => setPreviewTab(t.id)}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
+                    <span style={{ fontSize: 12, color: "#c8a2b8" }}>Interactive 3D</span>
                   </div>
-                </div>
 
-                <div className="lp-preview-rows">
-                  {[
-                    { name: "Swiggy", cat: "Food · UPI", amt: "-₹485.00", pos: false },
-                    { name: "Acme Payroll", cat: "Income · Bank", amt: "+₹85,400.00", pos: true },
-                    { name: "Uber India", cat: "Travel · Card", amt: "-₹340.00", pos: false },
-                  ].map((r) => (
-                    <div key={r.name} className="lp-preview-row">
-                      <div>
-                        <div style={{ fontWeight: 500 }}>{r.name}</div>
-                        <div style={{ fontSize: 11, color: "#968d93" }}>{r.cat}</div>
+                  {previewTab === "overview" && (
+                    <>
+                      <div className="lp-preview-grid lp-3d-layer-high">
+                        <div className="lp-mini-box">
+                          <div className="lp-mini-label">Total Balance</div>
+                          <div className="lp-mini-val">₹1,42,860.45</div>
+                        </div>
+                        <div className="lp-mini-box">
+                          <div className="lp-mini-label">Monthly Savings</div>
+                          <div className="lp-mini-val" style={{ color: "#6ee7b7" }}>
+                            ₹42,860.45
+                          </div>
+                        </div>
                       </div>
-                      <div
-                        className="tabular"
-                        style={{ fontWeight: 600, color: r.pos ? "#6ee7b7" : "#f28b82" }}
-                      >
-                        {r.amt}
+
+                      <div className="lp-preview-rows lp-3d-layer-mid">
+                        {[
+                          { name: "Swiggy", cat: "Food · UPI", amt: "-₹485.00", pos: false },
+                          { name: "Acme Payroll", cat: "Income · Bank", amt: "+₹85,400.00", pos: true },
+                          { name: "Uber India", cat: "Travel · Card", amt: "-₹340.00", pos: false },
+                        ].map((r) => (
+                          <div key={r.name} className="lp-preview-row">
+                            <div>
+                              <div style={{ fontWeight: 500 }}>{r.name}</div>
+                              <div style={{ fontSize: 11, color: "#968d93" }}>{r.cat}</div>
+                            </div>
+                            <div
+                              className="tabular"
+                              style={{ fontWeight: 600, color: r.pos ? "#6ee7b7" : "#f28b82" }}
+                            >
+                              {r.amt}
+                            </div>
+                          </div>
+                        ))}
                       </div>
+                    </>
+                  )}
+
+                  {previewTab === "statement" && (
+                    <div className="lp-preview-rows lp-3d-layer-high" style={{ borderTop: "none", paddingTop: 0 }}>
+                      <div className="lp-mini-box" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 600 }}>hdfc_june_statement.pdf</div>
+                          <div style={{ fontSize: 11, color: "#968d93" }}>34 extracted · 2 duplicates skipped</div>
+                        </div>
+                        <span style={{ fontSize: 11, color: "#6ee7b7", fontWeight: 600 }}>Ready</span>
+                      </div>
+                      {[
+                        { raw: "UPI/DR/ZOMATO MEDIA", cat: "Food", conf: "100%" },
+                        { raw: "NEFT/CR/ACME PAYROLL", cat: "Income", conf: "100%" },
+                        { raw: "CRED CREDIT CARD BILL", cat: "Finance", conf: "100%" },
+                      ].map((row) => (
+                        <div key={row.raw} className="lp-preview-row">
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 500 }}>{row.raw}</div>
+                            <div style={{ fontSize: 11, color: "#968d93" }}>Category: {row.cat}</div>
+                          </div>
+                          <span style={{ fontSize: 11, color: "#c8a2b8", fontWeight: 600 }}>{row.conf}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+
+                  {previewTab === "budgets" && (
+                    <div className="lp-preview-rows lp-3d-layer-high" style={{ borderTop: "none", paddingTop: 0 }}>
+                      {[
+                        { cat: "Food", spent: "₹12,400 / ₹15,000", pct: 82, color: "#c8a2b8" },
+                        { cat: "Travel", spent: "₹4,200 / ₹6,000", pct: 70, color: "#6ee7b7" },
+                        { cat: "Shopping", spent: "₹11,450 / ₹10,000", pct: 100, color: "#f28b82" },
+                      ].map((b) => (
+                        <div key={b.cat} className="lp-mini-box">
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                            <span style={{ fontWeight: 500 }}>{b.cat}</span>
+                            <span className="tabular" style={{ color: "#968d93" }}>{b.spent}</span>
+                          </div>
+                          <div className="lp-mini-bar-track">
+                            <div
+                              className="lp-mini-bar-fill"
+                              style={{ width: `${b.pct}%`, background: b.color }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </div>
         </section>
 
+        {/* Scroll-Driven Horizontal Feature Strip */}
+        <div className="lp-scroll-track-wrap" aria-hidden="true">
+          <div className="lp-scroll-track">
+            {[
+              "PDF Password Unlock",
+              "Bank of Baroda & HDFC Parsing",
+              "Duplicate Transaction Skipping",
+              "Monthly Category Budgets",
+              "CSV & XLSX Statement Import",
+              "Custom Date Range Reports",
+              "Merchant Normalization",
+              "Private User Ledger",
+            ].map((item) => (
+              <span key={item} className="lp-track-chip">
+                <span className="lp-track-dot" />
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+
         {/* Benefits */}
         <section id="lp-features" className="lp-section">
           <div className="lp-container">
-            <div className="lp-section-head">
+            <RevealBlock className="lp-section-head">
               <div className="lp-section-tag">Capabilities</div>
               <h2 className="lp-section-title">Everything needed to reconcile real accounts</h2>
               <p className="lp-section-sub">
                 Built around real bank exports, editable categories, and transparent monthly limits.
               </p>
-            </div>
+            </RevealBlock>
 
             <div className="lp-benefits-grid">
               {[
@@ -297,16 +529,18 @@ export default function LandingPage({ onGetStarted }) {
                   title: "CSV exports",
                   desc: "Generate monthly, yearly, category summary, or custom date range CSV reports straight from your ledger.",
                 },
-              ].map((b) => {
+              ].map((b, idx) => {
                 const IconComp = b.Icon;
                 return (
-                  <article key={b.title} className="lp-benefit-card">
-                    <div className="lp-benefit-icon">
-                      <IconComp size={18} />
-                    </div>
-                    <h3 className="lp-benefit-title">{b.title}</h3>
-                    <p className="lp-benefit-desc">{b.desc}</p>
-                  </article>
+                  <RevealBlock key={b.title} delay={idx * 70}>
+                    <article className="lp-benefit-card" style={{ height: "100%" }}>
+                      <div className="lp-benefit-icon">
+                        <IconComp size={18} />
+                      </div>
+                      <h3 className="lp-benefit-title">{b.title}</h3>
+                      <p className="lp-benefit-desc">{b.desc}</p>
+                    </article>
+                  </RevealBlock>
                 );
               })}
             </div>
@@ -332,10 +566,10 @@ export default function LandingPage({ onGetStarted }) {
         {/* How It Works */}
         <section id="lp-how" className="lp-section">
           <div className="lp-container">
-            <div className="lp-section-head">
+            <RevealBlock className="lp-section-head">
               <div className="lp-section-tag">Workflow</div>
               <h2 className="lp-section-title">Three steps from raw statement to clarity</h2>
-            </div>
+            </RevealBlock>
 
             <div className="lp-steps-grid">
               {[
@@ -354,14 +588,16 @@ export default function LandingPage({ onGetStarted }) {
                   title: "Track budgets and export reports",
                   desc: "Watch monthly category limits update automatically and export clean CSV reports whenever you need them.",
                 },
-              ].map((s) => (
-                <div key={s.num} className="lp-step-card">
-                  <div className="lp-step-num">{s.num}</div>
-                  <h3 className="lp-benefit-title" style={{ marginBottom: 8 }}>
-                    {s.title}
-                  </h3>
-                  <p className="lp-benefit-desc">{s.desc}</p>
-                </div>
+              ].map((s, idx) => (
+                <RevealBlock key={s.num} delay={idx * 80}>
+                  <div className="lp-step-card" style={{ height: "100%" }}>
+                    <div className="lp-step-num">{s.num}</div>
+                    <h3 className="lp-benefit-title" style={{ marginBottom: 8 }}>
+                      {s.title}
+                    </h3>
+                    <p className="lp-benefit-desc">{s.desc}</p>
+                  </div>
+                </RevealBlock>
               ))}
             </div>
           </div>
@@ -370,47 +606,51 @@ export default function LandingPage({ onGetStarted }) {
         {/* FAQ */}
         <section id="lp-faq" className="lp-section">
           <div className="lp-container">
-            <div className="lp-section-head">
+            <RevealBlock className="lp-section-head">
               <div className="lp-section-tag">Questions</div>
               <h2 className="lp-section-title">Frequently asked questions</h2>
-            </div>
+            </RevealBlock>
 
-            <div className="lp-faq-list">
-              {FAQS.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                return (
-                  <div key={item.q} className="lp-faq-item">
-                    <button
-                      type="button"
-                      className="lp-faq-btn"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    >
-                      <span>{item.q}</span>
-                      <span style={{ color: "#c8a2b8" }}>{isOpen ? "−" : "+"}</span>
-                    </button>
-                    {isOpen && <div className="lp-faq-ans">{item.a}</div>}
-                  </div>
-                );
-              })}
-            </div>
+            <RevealBlock>
+              <div className="lp-faq-list">
+                {FAQS.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div key={item.q} className="lp-faq-item">
+                      <button
+                        type="button"
+                        className="lp-faq-btn"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                      >
+                        <span>{item.q}</span>
+                        <span style={{ color: "#c8a2b8" }}>{isOpen ? "−" : "+"}</span>
+                      </button>
+                      {isOpen && <div className="lp-faq-ans">{item.a}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </RevealBlock>
           </div>
         </section>
 
         {/* Final CTA */}
         <section className="lp-section">
           <div className="lp-container">
-            <div className="lp-cta-box">
-              <h2 className="lp-section-title" style={{ marginBottom: 4 }}>
-                Ready to organize your real transactions?
-              </h2>
-              <p className="lp-section-sub" style={{ maxWidth: 480 }}>
-                Create your free account and import your first bank statement in under a minute.
-              </p>
-              <button type="button" className="lp-cta-primary" onClick={onGetStarted}>
-                Create free account →
-              </button>
-            </div>
+            <RevealBlock>
+              <div className="lp-cta-box">
+                <h2 className="lp-section-title" style={{ marginBottom: 4 }}>
+                  Ready to organize your real transactions?
+                </h2>
+                <p className="lp-section-sub" style={{ maxWidth: 480 }}>
+                  Create your free account and import your first bank statement in under a minute.
+                </p>
+                <button type="button" className="lp-cta-primary" onClick={onGetStarted}>
+                  Create free account →
+                </button>
+              </div>
+            </RevealBlock>
           </div>
         </section>
       </main>

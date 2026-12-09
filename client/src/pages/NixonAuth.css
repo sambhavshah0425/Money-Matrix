@@ -259,6 +259,34 @@
   cursor: not-allowed;
 }
 
+.ma-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 12px;
+}
+
+.ma-link-btn {
+  font-size: 12px;
+  font-weight: 500;
+  color: #c8a2b8;
+  padding: 2px 4px;
+}
+
+.ma-link-btn:hover {
+  color: #d8b7c8;
+  text-decoration: underline;
+}
+
+.ma-dev-code {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(200, 162, 184, 0.14);
+  border: 1px solid rgba(200, 162, 184, 0.35);
+  color: #f6f2f4;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
 .ma-error {
   padding: 10px 14px;
   border-radius: 12px;
