@@ -6,56 +6,71 @@ const transactionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      index: true,
     },
 
     type: {
       type: String,
-      enum: ["income", "expense"], // 🔥 restrict values
+      enum: ["income", "expense"],
       required: true,
     },
 
     amount: {
       type: Number,
       required: true,
+      min: 0.01,
     },
 
     category: {
       type: String,
       required: true,
+      trim: true,
     },
 
     description: {
       type: String,
+      trim: true,
+      default: "",
+    },
+
+    paymentMode: {
+      type: String,
+      trim: true,
+      default: "Bank",
     },
 
     date: {
       type: Date,
-      default: Date.now, // ✅ your main date field
+      default: Date.now,
     },
 
     // ── Import-only fields (all optional) ────────────────────────────
     merchant: {
-      type: String, // Clean merchant name e.g. "Amazon"
+      type: String,
+      trim: true,
     },
 
     rawDescription: {
-      type: String, // Full bank text e.g. "AMAZON PAY INDIA PVT LTD"
+      type: String,
+      trim: true,
     },
 
     importBatchId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "ImportHistory", // links back to the import batch
+      ref: "ImportHistory",
     },
 
     confidence: {
       type: Number,
       min: 0,
-      max: 1, // 0–1 parse confidence score
+      max: 1,
     },
   },
   {
-    timestamps: true, // 🔥 adds createdAt + updatedAt (bonus)
+    timestamps: true,
   }
 );
+
+transactionSchema.index({ userId: 1, date: -1 });
 
 module.exports = mongoose.model("Transaction", transactionSchema);

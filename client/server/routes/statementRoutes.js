@@ -2,7 +2,6 @@ const express = require("express");
 const router = express.Router();
 const fs = require("fs");
 const path = require("path");
-const fs = require("fs");
 const multer = require("multer");
 const authMiddleware = require("../middleware/authMiddleware");
 
@@ -27,8 +26,6 @@ const ALLOWED_MIMES = new Set([
 ]);
 
 const ALLOWED_EXTS = new Set([".pdf", ".csv", ".xlsx", ".xls"]);
-
-const UPLOAD_DIR = path.join(__dirname, "../uploads");
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
