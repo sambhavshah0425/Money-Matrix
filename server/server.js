@@ -3,7 +3,7 @@ require("dotenv").config();
 
 const express = require("express");
 const mongoose = require("mongoose");
-
+const statementRoutes = require("./routes/statementRoutes");
 const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const authMiddleware = require("./middleware/authMiddleware");
@@ -30,6 +30,7 @@ app.use(express.json());
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);
+app.use("/api/statements", statementRoutes);
 
 app.get("/", (req, res) => {
   res.send("API is running...");
