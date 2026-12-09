@@ -236,6 +236,7 @@ async function parsePDF(filePath, password) {
     loadingTask.promise
       .then(async (pdfDocument) => {
         let fullText = "";
+        const pagesItems = [];
 
         for (let i = 1; i <= pdfDocument.numPages; i++) {
           const page = await pdfDocument.getPage(i);
@@ -254,7 +255,9 @@ async function parsePDF(filePath, password) {
               str: it.str,
               x: it.transform ? it.transform[4] : 0,
               y: it.transform ? it.transform[5] : 0,
+              w: it.width || 0,
             }));
+          pagesItems.push(items);
 
           const rows = [];
           for (const item of items) {
@@ -275,9 +278,12 @@ async function parsePDF(filePath, password) {
         }
 
         // Debug: log first 800 chars so we can tune the parser if needed
-        console.log("[parsePDF] Raw text preview:\n" + fullText.slice(0, 800));
 
-        resolve(extractTransactionsFromText(fullText));
+        // Columnar statements (Bank of Baroda etc.: Sr no | Date | Value date |
+        // Description | Cheque | Debit | Credit | Balance) need geometry-based
+        // parsing; fall back to the line-based parser when that doesn't apply.
+        const columnar = extractColumnarTransactions(pagesItems);
+        resolve(columnar.length ? columnar : extractTransactionsFromText(fullText));
       })
       .catch((err) => {
         // Only catch genuine password errors — not unrelated parsing errors
@@ -298,6 +304,130 @@ async function parsePDF(filePath, password) {
   });
 }
 
+
+/**
+ * Geometry-based parser for statements with separate Debit / Credit columns
+ * and a leading "Sr no" column (Bank of Baroda, and similar layouts).
+ *
+ * - Each transaction is anchored by its serial number in the first column.
+ * - Description text that wraps above/below the anchor row is attached to the
+ *   nearest anchor and concatenated.
+ * - Income vs expense comes from WHICH column (Debit/Credit) holds the amount.
+ *
+ * @param {Array<Array<{str,x,y,w}>>} pagesItems  text items per page
+ * @returns {Array} normalised transactions (empty if layout not recognised)
+ */
+function extractColumnarTransactions(pagesItems) {
+  const results = [];
+  const AMT = /^[\d,]+\.\d{2}$/;
+  const FOOTER = /computer[-\s]?generated|maintained in the bank|^Page\s+\d+|signature/i;
+  let cols = null;
+
+  for (const items of pagesItems) {
+    const find = (label) =>
+      items.find((it) => it.str.trim().toLowerCase() === label);
+    const hDebit = find("debit");
+    const hCredit = find("credit");
+    const hBalance = find("balance");
+    const hDesc = find("description");
+    const hSr = find("sr no");
+
+    if (hDebit && hCredit && hBalance && hDesc && hSr) {
+      cols = {
+        descX: hDesc.x - 2,
+        debitR: hDebit.x + hDebit.w,
+        creditR: hCredit.x + hCredit.w,
+        balanceX: hBalance.x - 12,
+        // description wraps stay left of the cheque / debit columns
+        descMaxX: (find("cheque number") || hDebit).x - 2,
+        headerY: hSr.y,
+      };
+    }
+    if (!cols) continue; // not a columnar statement (yet)
+
+    // Anchors: serial numbers in the first column, below the header
+    const anchors = items
+      .filter(
+        (it) =>
+          /^\d+$/.test(it.str.trim()) &&
+          it.x < cols.descX - 60 &&
+          it.y < cols.headerY - 2
+      )
+      .map((it) => ({ y: it.y, frags: [] }))
+      .sort((a, b) => b.y - a.y);
+    if (!anchors.length) continue;
+
+    // Attach description fragments to the nearest anchor row
+    for (const it of items) {
+      if (it.x < cols.descX || it.x >= cols.descMaxX) continue;
+      if (it.y >= cols.headerY - 2 || FOOTER.test(it.str)) continue;
+      let best = null;
+      let bestD = Infinity;
+      for (const a of anchors) {
+        const d = Math.abs(a.y - it.y);
+        if (d < bestD) { best = a; bestD = d; }
+      }
+      if (best && bestD <= 15) best.frags.push(it);
+    }
+
+    for (const a of anchors) {
+      const rowItems = items.filter((it) => Math.abs(it.y - a.y) <= 3);
+
+      // Transaction date = the date in the first date column (before value date)
+      const dateItems = rowItems
+        .filter((it) => it.x > 55 && it.x < 125)
+        .sort((p, q) => p.x - q.x)
+        .map((it) => it.str.trim());
+      const parsedDate = parseDate(dateItems.join(" "));
+
+      // Amount: numeric item in the Debit or Credit column ("-" = empty)
+      let amount = 0;
+      let type = null;
+      for (const it of rowItems) {
+        if (!AMT.test(it.str.trim()) || it.x >= cols.balanceX) continue;
+        const right = it.x + it.w;
+        const isDebit =
+          Math.abs(right - cols.debitR) <= Math.abs(right - cols.creditR);
+        amount = parseFloat(it.str.replace(/,/g, ""));
+        type = isDebit ? "expense" : "income";
+      }
+      if (!amount || !type) continue;
+
+      // Join wrapped description lines top→bottom, left→right
+      const lines = [];
+      for (const f of a.frags.sort((p, q) => q.y - p.y || p.x - q.x)) {
+        const line = lines.find((l) => Math.abs(l.y - f.y) <= 1.5);
+        if (line) line.parts.push(f);
+        else lines.push({ y: f.y, parts: [f] });
+      }
+      const rawDesc = lines
+        .sort((p, q) => q.y - p.y)
+        .map((l) => l.parts.sort((p, q) => p.x - q.x).map((f) => f.str).join(""))
+        .join("")
+        .trim();
+      if (!rawDesc) continue;
+
+      const merchant = detectMerchant(rawDesc);
+      const category = categorize(rawDesc);
+      results.push({
+        date: parsedDate || new Date(),
+        amount,
+        type,
+        rawDescription: rawDesc,
+        merchant,
+        category,
+        confidence: calcConfidence({
+          dateOk: !!parsedDate,
+          amountOk: true,
+          merchantOk: merchant !== "Unknown",
+          categoryOk: category !== "Review Needed",
+        }),
+      });
+    }
+  }
+
+  return results;
+}
 
 /**
  * Parser for Indian bank statement layouts (Axis / SBI / HDFC / ICICI etc.).

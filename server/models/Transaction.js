@@ -32,6 +32,26 @@ const transactionSchema = new mongoose.Schema(
       type: Date,
       default: Date.now, // ✅ your main date field
     },
+
+    // ── Import-only fields (all optional) ────────────────────────────
+    merchant: {
+      type: String, // Clean merchant name e.g. "Amazon"
+    },
+
+    rawDescription: {
+      type: String, // Full bank text e.g. "AMAZON PAY INDIA PVT LTD"
+    },
+
+    importBatchId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ImportHistory", // links back to the import batch
+    },
+
+    confidence: {
+      type: Number,
+      min: 0,
+      max: 1, // 0–1 parse confidence score
+    },
   },
   {
     timestamps: true, // 🔥 adds createdAt + updatedAt (bonus)
