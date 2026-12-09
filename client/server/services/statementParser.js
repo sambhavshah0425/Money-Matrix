@@ -441,6 +441,7 @@ async function parsePDF(filePath, password) {
     loadingTask.promise
       .then(async (pdfDocument) => {
         let fullText = "";
+        const pagesItems = [];
 
         for (let i = 1; i <= pdfDocument.numPages; i++) {
           const page = await pdfDocument.getPage(i);
@@ -453,7 +454,9 @@ async function parsePDF(filePath, password) {
               str: it.str,
               x: it.transform ? it.transform[4] : 0,
               y: it.transform ? it.transform[5] : 0,
+              w: it.width || 0,
             }));
+          pagesItems.push(items);
 
           const rows = [];
           for (const item of items) {
@@ -472,7 +475,8 @@ async function parsePDF(filePath, password) {
           fullText += pageLines.join("\n") + "\n";
         }
 
-        resolve(extractTransactionsFromText(fullText));
+        const columnar = extractColumnarTransactions(pagesItems);
+        resolve(columnar.length ? columnar : extractTransactionsFromText(fullText));
       })
       .catch((err) => {
         if (
@@ -490,6 +494,115 @@ async function parsePDF(filePath, password) {
         }
       });
   });
+}
+
+function extractColumnarTransactions(pagesItems) {
+  const results = [];
+  const AMT = /^[\d,]+\.\d{2}$/;
+  const FOOTER = /computer[-\s]?generated|maintained in the bank|^Page\s+\d+|signature/i;
+  let cols = null;
+
+  for (const items of pagesItems) {
+    const find = (label) =>
+      items.find((it) => it.str.trim().toLowerCase() === label);
+    const hDebit = find("debit");
+    const hCredit = find("credit");
+    const hBalance = find("balance");
+    const hDesc = find("description");
+    const hSr = find("sr no");
+
+    if (hDebit && hCredit && hBalance && hDesc && hSr) {
+      cols = {
+        descX: hDesc.x - 2,
+        debitR: hDebit.x + hDebit.w,
+        creditR: hCredit.x + hCredit.w,
+        balanceX: hBalance.x - 12,
+        descMaxX: (find("cheque number") || hDebit).x - 2,
+        headerY: hSr.y,
+      };
+    }
+    if (!cols) continue;
+
+    const anchors = items
+      .filter(
+        (it) =>
+          /^\d+$/.test(it.str.trim()) &&
+          it.x < cols.descX - 60 &&
+          it.y < cols.headerY - 2
+      )
+      .map((it) => ({ y: it.y, frags: [] }))
+      .sort((a, b) => b.y - a.y);
+    if (!anchors.length) continue;
+
+    for (const it of items) {
+      if (it.x < cols.descX || it.x >= cols.descMaxX) continue;
+      if (it.y >= cols.headerY - 2 || FOOTER.test(it.str)) continue;
+      let best = null;
+      let bestD = Infinity;
+      for (const a of anchors) {
+        const d = Math.abs(a.y - it.y);
+        if (d < bestD) {
+          best = a;
+          bestD = d;
+        }
+      }
+      if (best && bestD <= 15) best.frags.push(it);
+    }
+
+    for (const a of anchors) {
+      const rowItems = items.filter((it) => Math.abs(it.y - a.y) <= 3);
+
+      const dateItems = rowItems
+        .filter((it) => it.x > 55 && it.x < 125)
+        .sort((p, q) => p.x - q.x)
+        .map((it) => it.str.trim());
+      const parsedDate = parseDate(dateItems.join(" "));
+
+      let amount = 0;
+      let type = null;
+      for (const it of rowItems) {
+        if (!AMT.test(it.str.trim()) || it.x >= cols.balanceX) continue;
+        const right = it.x + it.w;
+        const isDebit =
+          Math.abs(right - cols.debitR) <= Math.abs(right - cols.creditR);
+        amount = parseFloat(it.str.replace(/,/g, ""));
+        type = isDebit ? "expense" : "income";
+      }
+      if (!amount || !type) continue;
+
+      const lines = [];
+      for (const f of a.frags.sort((p, q) => q.y - p.y || p.x - q.x)) {
+        const line = lines.find((l) => Math.abs(l.y - f.y) <= 1.5);
+        if (line) line.parts.push(f);
+        else lines.push({ y: f.y, parts: [f] });
+      }
+      const rawDesc = lines
+        .sort((p, q) => q.y - p.y)
+        .map((l) => l.parts.sort((p, q) => p.x - q.x).map((f) => f.str).join(""))
+        .join("")
+        .trim();
+      if (!rawDesc) continue;
+
+      const merchant = detectMerchant(rawDesc);
+      const category = categorize(rawDesc);
+      results.push({
+        date: parsedDate || new Date(),
+        amount,
+        type,
+        rawDescription: rawDesc,
+        merchant,
+        category,
+        confidence: calcConfidence({
+          dateOk: !!parsedDate,
+          amountOk: true,
+          merchantOk: merchant !== "Unknown",
+          categoryOk: category !== "Review Needed",
+        }),
+      });
+    }
+  }
+
+  return results;
 }
 
 function extractTransactionsFromText(text) {
