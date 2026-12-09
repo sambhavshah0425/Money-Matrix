@@ -1,12 +1,17 @@
 import { useState, useCallback, useRef } from "react";
 import api from "../api/axios";
+import {
+  AlertIcon,
+  CheckIcon,
+  LockIcon,
+  StatementsIcon,
+  TrashIcon,
+} from "./Icons";
 
 const CATEGORIES = [
   "Food", "Travel", "Shopping", "Health", "Entertainment",
-  "Utilities", "Finance", "Income", "Investment", "Review Needed",
+  "Utilities", "Finance", "Income", "Investment", "Other", "Review Needed",
 ];
-
-const FILE_ICONS = { pdf: "📄", csv: "📊", xlsx: "📗", xls: "📗" };
 
 function fmt(n) {
   return `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -16,32 +21,22 @@ function getFileExt(filename) {
   return (filename || "").split(".").pop().toLowerCase();
 }
 
-// ── Confidence bar ────────────────────────────────────────────────────────────
 function ConfidenceBadge({ value }) {
   const pct = Math.round((value || 0) * 100);
   const cls = pct >= 70 ? "badge-confidence" : "badge-low";
   return (
     <span className={`badge ${cls}`}>
-      {pct >= 70 ? "✓" : "⚠"} {pct}%
+      {pct >= 70 ? <CheckIcon size={12} /> : <AlertIcon size={12} />} {pct}%
     </span>
   );
 }
 
-// ── Type badge ────────────────────────────────────────────────────────────────
 function TypeBadge({ type }) {
   return (
     <span className={`badge badge-${type}`}>
-      {type === "income" ? "▲ Income" : "▼ Expense"}
+      {type === "income" ? "Income" : "Expense"}
     </span>
   );
-}
-
-// ── Category badge (highlights Review Needed) ─────────────────────────────────
-function CategoryBadge({ cat }) {
-  if (cat === "Review Needed") {
-    return <span className="badge badge-review">⚠ Review Needed</span>;
-  }
-  return <span style={{ color: "#94a3b8", fontSize: 13 }}>{cat}</span>;
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────────
@@ -162,7 +157,7 @@ function StatementUpload({ onImportSuccess }) {
       setParseProgress(100);
 
       setTimeout(() => {
-        setPreview(res.data.transactions);
+        setPreview((res.data.transactions || []).map((t, idx) => ({ ...t, _rowId: idx })));
         setParseSummary(res.data.summary);
         setActiveTab("preview");
         setParsing(false);
@@ -218,7 +213,7 @@ function StatementUpload({ onImportSuccess }) {
       setPdfPassword("");
 
       setTimeout(() => {
-        setPreview(res.data.transactions);
+        setPreview((res.data.transactions || []).map((t, idx) => ({ ...t, _rowId: idx })));
         setParseSummary(res.data.summary);
         setActiveTab("preview");
         setParsing(false);
@@ -242,15 +237,28 @@ function StatementUpload({ onImportSuccess }) {
     }
   };
 
-  // ── Category edit in preview ────────────────────────────────────────────────
-  const handleCategoryChange = (index, newCat) => {
+  // ── Category & type edit in preview ─────────────────────────────────────────
+  const handleCategoryChange = (rowId, newCat) => {
     setPreview((prev) =>
-      prev.map((t, i) =>
-        i === index
+      prev.map((t) =>
+        t._rowId === rowId
           ? {
               ...t,
               category: newCat,
               type: newCat === "Income" ? "income" : t.type,
+            }
+          : t
+      )
+    );
+  };
+
+  const handleToggleType = (rowId) => {
+    setPreview((prev) =>
+      prev.map((t) =>
+        t._rowId === rowId
+          ? {
+              ...t,
+              type: t.type === "income" ? "expense" : "income",
             }
           : t
       )
@@ -342,29 +350,32 @@ function StatementUpload({ onImportSuccess }) {
   // ═══════════════════════════════════════════════════════════════════════════
   return (
     <div className="statement-card">
-      <h2>📤 Bank Statement Import</h2>
-      <p className="sub-text">Upload PDF, CSV, or XLSX bank statements to auto-import transactions</p>
+      <h2>Bank Statement Import</h2>
+      <p className="sub-text">Upload PDF, CSV, or XLSX bank statements to extract and categorize transactions</p>
 
       {/* ── Tabs ── */}
       <div className="su-tabs">
         <button
+          type="button"
           className={`su-tab ${activeTab === "upload" ? "active" : ""}`}
           onClick={() => handleTabChange("upload")}
         >
-          ☁ Upload
+          Upload
         </button>
         <button
+          type="button"
           className={`su-tab ${activeTab === "preview" ? "active" : ""}`}
           onClick={() => preview.length > 0 && handleTabChange("preview")}
-          style={{ opacity: preview.length === 0 ? 0.4 : 1 }}
+          style={{ opacity: preview.length === 0 ? 0.45 : 1 }}
         >
-          👁 Preview {preview.length > 0 && `(${preview.length})`}
+          Preview {preview.length > 0 && `(${preview.length})`}
         </button>
         <button
+          type="button"
           className={`su-tab ${activeTab === "history" ? "active" : ""}`}
           onClick={() => handleTabChange("history")}
         >
-          🕘 History
+          History
         </button>
       </div>
 
@@ -375,28 +386,24 @@ function StatementUpload({ onImportSuccess }) {
         <div>
           {parseError && (
             <div className="error-banner">
-              ❌ {parseError}
+              {parseError}
             </div>
           )}
 
           {/* ── Password-protected PDF prompt ── */}
           {requiresPassword && (
             <div style={{
-              background: "rgba(245,158,11,0.08)",
-              border: "1px solid rgba(245,158,11,0.3)",
+              background: "var(--gold-soft)",
+              border: "1px solid rgba(229, 192, 123, 0.32)",
               borderRadius: 14,
-              padding: "20px 24px",
+              padding: "18px 20px",
               marginBottom: 16,
             }}>
-              <p style={{ color: "#fbbf24", fontWeight: 600, margin: "0 0 6px", fontSize: 15 }}>
-                🔒 Password Protected PDF
+              <p style={{ color: "var(--gold)", fontWeight: 600, margin: "0 0 6px", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>
+                <LockIcon size={15} /> Password Protected PDF
               </p>
-              <p style={{ color: "#94a3b8", fontSize: 13, margin: "0 0 16px" }}>
-                This bank statement is password-protected. Enter the document password to continue.
-                <br />
-                <span style={{ color: "#64748b", fontSize: 12 }}>
-                  Tip: Most Indian banks use your Date of Birth (e.g. 01011990) or Customer ID as the PDF password.
-                </span>
+              <p style={{ color: "var(--muted)", fontSize: 13, margin: "0 0 14px" }}>
+                Enter the document password to unlock and parse this statement.
               </p>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <input
@@ -406,25 +413,18 @@ function StatementUpload({ onImportSuccess }) {
                   onChange={(e) => setPdfPassword(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleRetryWithPassword()}
                   id="pdf-password-input"
-                  style={{
-                    flex: 1,
-                    padding: "11px 16px",
-                    borderRadius: 10,
-                    background: "#020617",
-                    border: "1px solid rgba(245,158,11,0.4)",
-                    color: "white",
-                    fontSize: 14,
-                    minWidth: 200,
-                  }}
+                  className="field-input"
+                  style={{ flex: 1, minWidth: 200 }}
                 />
                 <button
+                  type="button"
                   className="parse-btn"
-                  style={{ width: "auto", marginTop: 0, padding: "11px 22px" }}
+                  style={{ width: "auto", marginTop: 0, padding: "10px 20px" }}
                   onClick={handleRetryWithPassword}
                   disabled={!pdfPassword || parsing}
                   id="unlock-pdf-btn"
                 >
-                  {parsing ? <><span className="spinner" /> Unlocking...</> : "🔓 Unlock & Parse"}
+                  {parsing ? "Unlocking..." : "Unlock & Parse"}
                 </button>
               </div>
             </div>
@@ -444,49 +444,44 @@ function StatementUpload({ onImportSuccess }) {
               onChange={handleFileChange}
               id="statement-file-input"
             />
-            <span className="upload-icon">☁️</span>
-            <h3>Drag & Drop your bank statement</h3>
+            <div className="upload-icon">
+              <StatementsIcon size={22} />
+            </div>
+            <h3>Drag and drop your bank statement</h3>
             <p>or click to browse from your computer</p>
             <div className="upload-formats">
-              <span className="format-badge pdf">PDF</span>
-              <span className="format-badge csv">CSV</span>
-              <span className="format-badge xlsx">XLSX</span>
+              <span className="format-badge">PDF</span>
+              <span className="format-badge">CSV</span>
+              <span className="format-badge">XLSX</span>
             </div>
-            <p style={{ marginTop: 12, color: "#475569", fontSize: 12 }}>
-              Supports SBI · HDFC · ICICI · Axis · Kotak · Bank of Baroda · Max 10 MB
+            <p style={{ marginTop: 12, color: "var(--subtle)", fontSize: 12 }}>
+              Supports SBI, HDFC, ICICI, Axis, Kotak, and Bank of Baroda statements (Max 10 MB)
             </p>
           </div>
 
           {/* File selected display */}
           {file && (
             <div className="file-selected">
-              <span className="file-icon">
-                {FILE_ICONS[getFileExt(file.name)] || "📁"}
-              </span>
+              <span className="format-badge">{getFileExt(file.name).toUpperCase()}</span>
               <div className="file-info">
                 <strong>{file.name}</strong>
-                <small>{(file.size / 1024).toFixed(1)} KB · {getFileExt(file.name).toUpperCase()}</small>
+                <small>{(file.size / 1024).toFixed(1)} KB</small>
               </div>
-              <button className="file-remove-btn" onClick={() => setFile(null)}>
-                ✕ Remove
+              <button type="button" className="file-remove-btn" onClick={() => setFile(null)}>
+                Remove
               </button>
             </div>
           )}
 
           {/* Parse button */}
           <button
+            type="button"
             className="parse-btn"
             onClick={handleParse}
             disabled={!file || parsing}
             id="parse-statement-btn"
           >
-            {parsing ? (
-              <>
-                <span className="spinner" /> Parsing Statement...
-              </>
-            ) : (
-              "🔍 Parse Statement"
-            )}
+            {parsing ? "Parsing Statement..." : "Parse Statement"}
           </button>
 
           {/* Progress bar */}
@@ -514,8 +509,7 @@ function StatementUpload({ onImportSuccess }) {
           {/* Import Success State */}
           {importResult ? (
             <div className="import-success">
-              <span className="success-icon">✅</span>
-              <h3>Import Complete!</h3>
+              <h3>Import Complete</h3>
               <p>Your transactions have been saved and the dashboard has been updated.</p>
 
               <div className="import-stats">
@@ -542,15 +536,15 @@ function StatementUpload({ onImportSuccess }) {
               </div>
 
               {importResult.summary?.topCategory && (
-                <p style={{ color: "#38bdf8", fontSize: 13 }}>
-                  🏆 Top Category: <strong>{importResult.summary.topCategory}</strong>
+                <p style={{ color: "var(--mauve)", fontSize: 13 }}>
+                  Top Category: <strong>{importResult.summary.topCategory}</strong>
                 </p>
               )}
 
               {/* Spending Insights */}
               {importResult.insights && importResult.insights.length > 0 && (
                 <div className="insights-section">
-                  <h4>💡 SPENDING INSIGHTS</h4>
+                  <h4>SPENDING INSIGHTS</h4>
                   {importResult.insights.map((insight, i) => (
                     <div
                       key={i}
@@ -561,8 +555,8 @@ function StatementUpload({ onImportSuccess }) {
                 </div>
               )}
 
-              <button className="import-again-btn" onClick={reset}>
-                ↑ Import Another Statement
+              <button type="button" className="import-again-btn" onClick={reset}>
+                Import Another Statement
               </button>
             </div>
           ) : (
@@ -590,29 +584,26 @@ function StatementUpload({ onImportSuccess }) {
               )}
 
               {importError && (
-                <div className="error-banner">❌ {importError}</div>
+                <div className="error-banner">{importError}</div>
               )}
 
               {/* Search + Import button */}
               <div className="preview-actions">
                 <input
                   type="text"
-                  placeholder="🔍 Search merchant, description or category..."
+                  placeholder="Search merchant, description or category..."
                   value={search}
                   className="preview-search"
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 />
                 <button
+                  type="button"
                   className="import-btn"
                   onClick={handleImport}
                   disabled={importing || preview.length === 0}
                   id="import-all-btn"
                 >
-                  {importing ? (
-                    <><span className="spinner" /> Importing...</>
-                  ) : (
-                    `✔ Import All (${preview.length})`
-                  )}
+                  {importing ? "Importing..." : `Import All (${preview.length})`}
                 </button>
               </div>
 
@@ -638,12 +629,11 @@ function StatementUpload({ onImportSuccess }) {
                         </td>
                       </tr>
                     ) : (
-                      paginated.map((t, i) => {
-                        const globalIdx = (page - 1) * PER_PAGE + i;
+                      paginated.map((t) => {
                         const isLowConf = (t.confidence || 0) < 0.7;
                         return (
                           <tr
-                            key={globalIdx}
+                            key={t._rowId}
                             className={isLowConf ? "low-confidence" : ""}
                           >
                             <td style={{ whiteSpace: "nowrap" }}>
@@ -672,12 +662,21 @@ function StatementUpload({ onImportSuccess }) {
                             <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                               {fmt(t.amount)}
                             </td>
-                            <td><TypeBadge type={t.type} /></td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleType(t._rowId)}
+                                title="Click to toggle Income / Expense"
+                                style={{ cursor: "pointer" }}
+                              >
+                                <TypeBadge type={t.type} />
+                              </button>
+                            </td>
                             <td>
                               <select
                                 className="category-select"
                                 value={t.category}
-                                onChange={(e) => handleCategoryChange(globalIdx, e.target.value)}
+                                onChange={(e) => handleCategoryChange(t._rowId, e.target.value)}
                               >
                                 {CATEGORIES.map((c) => (
                                   <option key={c} value={c}>{c}</option>
@@ -709,13 +708,9 @@ function StatementUpload({ onImportSuccess }) {
       {activeTab === "history" && (
         <div>
           {historyLoading ? (
-            <div style={{ textAlign: "center", padding: 40, color: "#475569" }}>
-              <span className="spinner" style={{ width: 24, height: 24, borderWidth: 3 }} />
-              <p style={{ marginTop: 12 }}>Loading history...</p>
-            </div>
+            <div className="skeleton-box" style={{ height: 140, marginTop: 10 }} />
           ) : history.length === 0 ? (
             <div className="history-empty">
-              <span className="he-icon">📭</span>
               <p>No imports yet. Upload your first bank statement above.</p>
             </div>
           ) : (
@@ -736,36 +731,38 @@ function StatementUpload({ onImportSuccess }) {
                 <tbody>
                   {history.map((batch) => (
                     <tr key={batch._id}>
-                      <td style={{ fontWeight: 500, color: "#e2e8f0" }}>
-                        {FILE_ICONS[batch.fileType] || "📁"} {batch.fileName}
+                      <td style={{ fontWeight: 500 }}>
+                        {batch.fileName}
                       </td>
                       <td>
-                        <span className={`format-badge ${batch.fileType}`}>
+                        <span className="format-badge">
                           {batch.fileType?.toUpperCase()}
                         </span>
                       </td>
-                      <td style={{ whiteSpace: "nowrap", color: "#64748b" }}>
+                      <td style={{ whiteSpace: "nowrap", color: "var(--muted)" }}>
                         {new Date(batch.uploadedAt).toLocaleDateString("en-IN", {
                           day: "2-digit", month: "short", year: "numeric",
                         })}
                       </td>
-                      <td style={{ color: "#22c55e", fontWeight: 600 }}>
+                      <td className="tabular" style={{ color: "var(--mint)", fontWeight: 600 }}>
                         {batch.importedCount}
                       </td>
-                      <td style={{ color: "#f59e0b" }}>
+                      <td className="tabular" style={{ color: "var(--gold)" }}>
                         {batch.skippedCount}
                       </td>
-                      <td>{fmt(batch.totalAmount)}</td>
-                      <td style={{ color: "#38bdf8" }}>
+                      <td className="tabular">{fmt(batch.totalAmount)}</td>
+                      <td style={{ color: "var(--mauve)" }}>
                         {batch.topCategory || "—"}
                       </td>
                       <td>
                         <button
+                          type="button"
                           className="delete-batch-btn"
                           onClick={() => handleDeleteBatch(batch._id)}
                           id={`delete-batch-${batch._id}`}
+                          style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
                         >
-                          🗑 Delete
+                          <TrashIcon size={12} /> Delete
                         </button>
                       </td>
                     </tr>

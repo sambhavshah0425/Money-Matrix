@@ -1,30 +1,92 @@
-import React, { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
-  ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
+import { normalizeCategory } from "../utils/categories";
 
-const PIE_COLORS = ["#22d3ee","#a855f7","#f59e0b","#22c55e","#ef4444","#3b82f6"];
+const PIE_COLORS = [
+  "#C8A2B8",
+  "#6EE7B7",
+  "#E5C07B",
+  "#F28B82",
+  "#9EC5AB",
+  "#968D93",
+];
 
-function AnalyticsOverview({ transactions }) {
-  // Monthly bar data
-  const monthlyData = useMemo(() => {
-    const map = {};
-    transactions.forEach((t) => {
-      const m = new Date(t.date).toLocaleString("default", { month: "short" });
-      if (!map[m]) map[m] = { month: m, income: 0, expense: 0 };
-      if (t.type === "income") map[m].income += t.amount;
-      else map[m].expense += t.amount;
+function AnalyticsOverview({ transactions = [] }) {
+  const [range, setRange] = useState("1Y");
+  const [mode, setMode] = useState("area");
+
+  const filteredTxns = useMemo(() => {
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+
+    return transactions.filter((t) => {
+      const d = new Date(t.date || t.createdAt);
+      if (isNaN(d.getTime())) return false;
+      if (range === "1M") {
+        return d.getFullYear() === curYear && d.getMonth() === curMonth;
+      }
+      if (range === "3M") {
+        return d >= new Date(curYear, curMonth - 2, 1);
+      }
+      if (range === "6M") {
+        return d >= new Date(curYear, curMonth - 5, 1);
+      }
+      if (range === "1Y") {
+        return d >= new Date(curYear, curMonth - 11, 1);
+      }
+      return true;
     });
-    return Object.values(map).slice(-6);
-  }, [transactions]);
+  }, [transactions, range]);
 
-  // Category pie data
+  const seriesData = useMemo(() => {
+    const map = {};
+    filteredTxns.forEach((t) => {
+      const d = new Date(t.date || t.createdAt);
+      const key =
+        range === "1M"
+          ? d.toISOString().split("T")[0]
+          : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label =
+        range === "1M"
+          ? d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
+          : d.toLocaleString("default", { month: "short", year: "2-digit" });
+
+      if (!map[key]) {
+        map[key] = { key, label, income: 0, expense: 0, net: 0 };
+      }
+      const amt = Number(t.amount) || 0;
+      if (t.type === "income") {
+        map[key].income += amt;
+        map[key].net += amt;
+      } else {
+        map[key].expense += amt;
+        map[key].net -= amt;
+      }
+    });
+
+    return Object.values(map).sort((a, b) => a.key.localeCompare(b.key));
+  }, [filteredTxns, range]);
+
   const pieData = useMemo(() => {
     const map = {};
-    transactions.forEach((t) => {
+    filteredTxns.forEach((t) => {
       if (t.type === "expense") {
-        map[t.category] = (map[t.category] || 0) + t.amount;
+        const cat = normalizeCategory(t.category);
+        map[cat] = (map[cat] || 0) + (Number(t.amount) || 0);
       }
     });
     const total = Object.values(map).reduce((a, b) => a + b, 0);
@@ -33,138 +95,182 @@ function AnalyticsOverview({ transactions }) {
       .slice(0, 6)
       .map(([name, value]) => ({
         name,
-        value,
+        value: Number(value.toFixed(2)),
         pct: total > 0 ? Math.round((value / total) * 100) : 0,
       }));
-  }, [transactions]);
+  }, [filteredTxns]);
 
   const totalPie = pieData.reduce((s, d) => s + d.value, 0);
 
-  const tooltip = {
+  const tooltipStyle = {
     contentStyle: {
-      background: "rgba(7,15,30,.95)",
-      border: "1px solid rgba(56,189,248,.3)",
+      background: "#0e0c0e",
+      border: "1px solid rgba(200, 162, 184, 0.35)",
       borderRadius: "12px",
-      color: "#fff",
-      fontSize: "13px",
+      color: "#f6f2f4",
+      fontSize: "12px",
     },
-    cursor: { fill: "rgba(56,189,248,.06)" },
+    formatter: (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`,
   };
 
   return (
-    <section className="section">
-      <div className="section-header">
-        <h2 className="section-title">Analytics Overview</h2>
-        <select className="section-select">
-          <option>This Year</option>
-          <option>Last 6 Months</option>
-          <option>This Month</option>
-        </select>
-      </div>
-
-      <div className="analytics-grid">
-        {/* Income vs Expenses */}
-        <div className="analytics-card">
-          <div className="analytics-card-header">
-            <span className="analytics-card-title">Income vs Expenses</span>
-            <div className="analytics-legend">
-              <span className="leg-dot" style={{ background: "#22c55e" }} /> Income
-              <span className="leg-dot" style={{ background: "#ef4444" }} /> Expenses
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={monthlyData} barGap={4} barCategoryGap="30%">
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.06)" vertical={false} />
-              <XAxis dataKey="month" stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip {...tooltip} />
-              <defs>
-                <linearGradient id="incG" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22c55e" />
-                  <stop offset="100%" stopColor="#16a34a" stopOpacity=".7" />
-                </linearGradient>
-                <linearGradient id="expG" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#ef4444" />
-                  <stop offset="100%" stopColor="#dc2626" stopOpacity=".7" />
-                </linearGradient>
-              </defs>
-              <Bar dataKey="income" fill="url(#incG)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" fill="url(#expG)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+    <div className="obsidian-card">
+      <div className="card-head" style={{ flexWrap: "wrap", gap: 12 }}>
+        <div>
+          <h2 className="card-title">Cashflow Performance</h2>
+          <span className="card-subtitle">
+            {mode === "area"
+              ? "Net cashflow & expense trend across selected period"
+              : mode === "bars"
+              ? "Income vs expenses comparison"
+              : `Expense breakdown across ${pieData.length} categories`}
+          </span>
         </div>
 
-        {/* Expense by Category */}
-        <div className="analytics-card">
-          <div className="analytics-card-header">
-            <span className="analytics-card-title">Expense by Category</span>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="mini-pill-tabs">
+            {[
+              { id: "area", label: "Cashflow" },
+              { id: "bars", label: "Income vs Spend" },
+              { id: "categories", label: "Categories" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`mini-pill${mode === tab.id ? " active" : ""}`}
+                onClick={() => setMode(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
-          <div className="pie-wrap">
-            <div className="pie-chart-container">
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie
-                    data={pieData.length ? pieData : [{ name: "None", value: 1 }]}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={52}
-                    outerRadius={80}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {pieData.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pie-center-label">
-                <div className="pie-total">₹{(totalPie / 1000).toFixed(0)}K</div>
-                <div className="pie-total-sub">Total</div>
+
+          <div className="mini-pill-tabs">
+            {["1M", "3M", "6M", "ALL", "1Y"].map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`mini-pill${range === r ? " active" : ""}`}
+                onClick={() => setRange(r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {seriesData.length === 0 ? (
+        <div className="txn-empty" style={{ padding: "56px 16px" }}>
+          No transactions recorded in this timeframe yet.
+        </div>
+      ) : mode === "area" ? (
+        <ResponsiveContainer width="100%" height={240}>
+          <AreaChart data={seriesData}>
+            <defs>
+              <linearGradient id="mauveArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#C8A2B8" stopOpacity={0.34} />
+                <stop offset="100%" stopColor="#C8A2B8" stopOpacity={0.0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+            <XAxis dataKey="label" stroke="#968d93" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis stroke="#968d93" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+            <Tooltip {...tooltipStyle} />
+            <Area
+              type="monotone"
+              dataKey="net"
+              name="Net Cashflow"
+              stroke="#C8A2B8"
+              strokeWidth={2}
+              fill="url(#mauveArea)"
+              activeDot={{ r: 5, fill: "#f6f2f4", stroke: "#C8A2B8", strokeWidth: 2 }}
+            />
+            <Area
+              type="monotone"
+              dataKey="expense"
+              name="Expenses"
+              stroke="#F28B82"
+              strokeWidth={1.75}
+              fill="none"
+              strokeDasharray="4 4"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      ) : mode === "bars" ? (
+        <ResponsiveContainer width="100%" height={240}>
+          <BarChart data={seriesData} barGap={6} barCategoryGap="28%">
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+            <XAxis dataKey="label" stroke="#968d93" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis stroke="#968d93" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+            <Tooltip {...tooltipStyle} />
+            <Bar dataKey="income" name="Income" fill="#6EE7B7" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="expense" name="Expenses" fill="#F28B82" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      ) : pieData.length === 0 ? (
+        <div className="txn-empty" style={{ padding: "56px 16px" }}>
+          No expense categories in this timeframe.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 32, padding: "12px 0" }}>
+          <div style={{ width: 200, height: 200, position: "relative" }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={pieData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={58}
+                  outerRadius={86}
+                  paddingAngle={3}
+                  dataKey="value"
+                >
+                  {pieData.map((_, i) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip {...tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+              }}
+            >
+              <span className="tabular" style={{ fontSize: 16, fontWeight: 600 }}>
+                ₹{Math.round(totalPie).toLocaleString("en-IN")}
+              </span>
+              <span style={{ fontSize: 11, color: "var(--muted)" }}>Total Spend</span>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 24px", minWidth: 240 }}>
+            {pieData.map((d, i) => (
+              <div key={d.name} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 999,
+                    background: PIE_COLORS[i % PIE_COLORS.length],
+                    flexShrink: 0,
+                  }}
+                />
+                <span style={{ color: "var(--muted)", flex: 1 }}>{d.name}</span>
+                <span className="tabular" style={{ fontWeight: 600 }}>{d.pct}%</span>
               </div>
-            </div>
-            <div className="pie-legend">
-              {pieData.map((d, i) => (
-                <div key={i} className="pie-legend-row">
-                  <span className="pie-dot" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                  <span className="pie-legend-name">{d.name}</span>
-                  <span className="pie-legend-pct">{d.pct}%</span>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
-
-        {/* Monthly Trend */}
-        <div className="analytics-card">
-          <div className="analytics-card-header">
-            <span className="analytics-card-title">Monthly Trend</span>
-            <div className="analytics-legend">
-              <span className="leg-dot" style={{ background: "#00C2FF" }} /> Income
-              <span className="leg-dot" style={{ background: "#ef4444" }} /> Expenses
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={monthlyData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.06)" vertical={false} />
-              <XAxis dataKey="month" stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip {...tooltip} />
-              <defs>
-                <linearGradient id="lineInc" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00C2FF" stopOpacity=".3" />
-                  <stop offset="100%" stopColor="#00C2FF" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <Line type="monotone" dataKey="income" stroke="#00C2FF" strokeWidth={2.5}
-                dot={{ fill: "#00C2FF", r: 3 }} activeDot={{ r: 5 }} />
-              <Line type="monotone" dataKey="expense" stroke="#ef4444" strokeWidth={2.5}
-                dot={{ fill: "#ef4444", r: 3 }} activeDot={{ r: 5 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }
 

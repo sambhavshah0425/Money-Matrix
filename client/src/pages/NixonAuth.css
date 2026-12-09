@@ -1,592 +1,297 @@
 /* ================================================================
-   Money Matrix — Animated Auth Page
-   Namespace: ma-*  (isolated from dashboard & landing styles)
+   Money Matrix — Auth Page (Smoky Plum-Charcoal & Dusty Mauve)
    ================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800&display=swap');
-
 .ma-page {
+  min-height: 100vh;
+  padding: 24px 16px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  padding: 20px;
-  font-family: 'Inter', system-ui, sans-serif;
-  background: linear-gradient(145deg, #020817 0%, #0a1628 35%, #0f1f3d 65%, #1a1040 100%);
-  position: relative;
-  overflow: hidden;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 75% 45% at 50% 0%, rgba(200, 162, 184, 0.18) 0%, transparent 70%),
+    #1b161a;
+  color: #f6f2f4;
+  font-family: "Geist", system-ui, sans-serif;
 }
 
-.ma-page::before {
-  content: '';
-  position: absolute;
-  top: -30%;
-  left: -15%;
-  width: 55vw;
-  height: 55vw;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 194, 255, 0.12) 0%, transparent 65%);
-  filter: blur(80px);
-  pointer-events: none;
-}
-
-.ma-page::after {
-  content: '';
-  position: absolute;
-  bottom: -25%;
-  right: -10%;
-  width: 50vw;
-  height: 50vw;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(124, 58, 237, 0.14) 0%, transparent 65%);
-  filter: blur(80px);
-  pointer-events: none;
+.ma-topbar {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
 }
 
 .ma-brand {
-  position: relative;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 28px;
 }
 
 .ma-brand-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(200, 162, 184, 0.14);
+  border: 1px solid rgba(200, 162, 184, 0.35);
+  color: #c8a2b8;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  background: linear-gradient(135deg, rgba(0, 194, 255, 0.2), rgba(124, 58, 237, 0.2));
-  border: 1px solid rgba(0, 194, 255, 0.35);
-  box-shadow: 0 0 20px rgba(0, 194, 255, 0.15);
 }
 
 .ma-brand-text {
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
   letter-spacing: -0.02em;
-  background: linear-gradient(90deg, #00C2FF, #3B82F6, #7C3AED);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #f6f2f4;
 }
 
-.ma-auth-wrapper {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 860px;
-  height: 540px;
-  border: 1px solid rgba(0, 194, 255, 0.45);
-  border-radius: 4px;
-  box-shadow:
-    0 0 40px rgba(0, 194, 255, 0.18),
-    0 25px 50px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  overflow: hidden;
-  background: rgba(8, 16, 36, 0.55);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.ma-credentials-panel {
-  position: absolute;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  flex-direction: column;
-}
-
-.ma-credentials-panel.signin {
-  left: 0;
-  padding: 0 44px;
-}
-
-.ma-credentials-panel.signup {
-  right: 0;
-  padding: 0 52px;
-}
-
-.ma-credentials-panel h2 {
-  font-size: 1.85rem;
-  font-weight: 700;
-  text-align: center;
-  color: #f8fafc;
-  letter-spacing: -0.02em;
-}
-
-/* ── Slide animations — signin panel ─────────────────────────── */
-
-.ma-credentials-panel.signin .slide-element {
-  transform: translateX(0%);
-  transition: 0.7s;
-  opacity: 1;
-}
-
-.ma-credentials-panel.signin .slide-element:nth-child(1) { transition-delay: 2.1s; }
-.ma-credentials-panel.signin .slide-element:nth-child(2) { transition-delay: 2.2s; }
-.ma-credentials-panel.signin .slide-element:nth-child(3) { transition-delay: 2.3s; }
-.ma-credentials-panel.signin .slide-element:nth-child(4) { transition-delay: 2.4s; }
-.ma-credentials-panel.signin .slide-element:nth-child(5) { transition-delay: 2.5s; }
-
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element {
-  transform: translateX(-120%);
-  opacity: 0;
-}
-
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element:nth-child(1) { transition-delay: 0s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element:nth-child(2) { transition-delay: 0.1s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element:nth-child(3) { transition-delay: 0.2s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element:nth-child(4) { transition-delay: 0.3s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signin .slide-element:nth-child(5) { transition-delay: 0.4s; }
-
-/* ── Slide animations — signup panel ─────────────────────────── */
-
-.ma-credentials-panel.signup .slide-element {
-  transform: translateX(120%);
-  transition: 0.7s ease;
-  opacity: 0;
-  filter: blur(10px);
-}
-
-.ma-credentials-panel.signup .slide-element:nth-child(1) { transition-delay: 0s; }
-.ma-credentials-panel.signup .slide-element:nth-child(2) { transition-delay: 0.1s; }
-.ma-credentials-panel.signup .slide-element:nth-child(3) { transition-delay: 0.15s; }
-.ma-credentials-panel.signup .slide-element:nth-child(4) { transition-delay: 0.2s; }
-.ma-credentials-panel.signup .slide-element:nth-child(5) { transition-delay: 0.25s; }
-.ma-credentials-panel.signup .slide-element:nth-child(6) { transition-delay: 0.3s; }
-.ma-credentials-panel.signup .slide-element:nth-child(7) { transition-delay: 0.35s; }
-.ma-credentials-panel.signup .slide-element:nth-child(8) { transition-delay: 0.4s; }
-
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element {
-  transform: translateX(0%);
-  opacity: 1;
-  filter: blur(0px);
-}
-
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(1) { transition-delay: 1.7s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(2) { transition-delay: 1.75s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(3) { transition-delay: 1.8s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(4) { transition-delay: 1.85s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(5) { transition-delay: 1.9s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(6) { transition-delay: 1.95s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(7) { transition-delay: 2s; }
-.ma-auth-wrapper.toggled .ma-credentials-panel.signup .slide-element:nth-child(8) { transition-delay: 2.05s; }
-
-/* ── Form fields ─────────────────────────────────────────────── */
-
-.ma-field-wrapper {
-  position: relative;
-  width: 100%;
-  height: 50px;
-  margin-top: 22px;
-}
-
-.ma-field-wrapper input {
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-size: 15px;
-  color: #f1f5f9;
+.ma-back-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #0e0c0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #968d93;
+  font-size: 13px;
   font-weight: 500;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
-  padding-right: 36px;
-  transition: 0.5s;
-  font-family: inherit;
 }
 
-.ma-field-wrapper input:focus,
-.ma-field-wrapper.field-filled input {
-  border-bottom-color: #00C2FF;
+.ma-back-btn:hover {
+  color: #f6f2f4;
+  border-color: rgba(200, 162, 184, 0.35);
 }
 
-.ma-field-wrapper label {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  transform: translateY(-50%);
-  font-size: 15px;
-  color: rgba(241, 245, 249, 0.75);
-  transition: 0.5s;
-  pointer-events: none;
+.ma-shell {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  background: #0e0c0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  overflow: hidden;
 }
 
-.ma-field-wrapper input:focus ~ label,
-.ma-field-wrapper.field-filled label {
-  top: -5px;
+.ma-editorial-pane {
+  padding: 40px 36px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(200, 162, 184, 0.22) 0%, transparent 60%),
+    #131013;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.ma-editorial-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(200, 162, 184, 0.14);
+  border: 1px solid rgba(200, 162, 184, 0.28);
+  color: #c8a2b8;
   font-size: 12px;
-  color: #00C2FF;
-}
-
-.ma-field-icon {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  color: rgba(241, 245, 249, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: 0.5s;
-}
-
-.ma-field-wrapper input:focus ~ .ma-field-icon,
-.ma-field-wrapper.field-filled .ma-field-icon {
-  color: #00C2FF;
-}
-
-.ma-toggle-pass {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: rgba(241, 245, 249, 0.6);
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: 0.3s;
-}
-
-.ma-toggle-pass:hover {
-  color: #00C2FF;
-}
-
-/* ── Submit & links ──────────────────────────────────────────── */
-
-.ma-submit-button {
-  position: relative;
-  width: 100%;
-  height: 46px;
-  background: transparent;
-  border-radius: 40px;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 600;
-  color: #f8fafc;
-  border: 2px solid #00C2FF;
-  overflow: hidden;
-  z-index: 1;
-  font-family: inherit;
-  margin-top: 4px;
-  transition: box-shadow 0.3s;
-}
-
-.ma-submit-button::before {
-  content: '';
-  position: absolute;
-  height: 300%;
-  width: 100%;
-  background: linear-gradient(#020817, #00C2FF, #3B82F6, #7C3AED);
-  top: -100%;
-  left: 0;
-  z-index: -1;
-  transition: 0.5s;
-}
-
-.ma-submit-button:hover::before {
-  top: 0;
-}
-
-.ma-submit-button:hover {
-  box-shadow: 0 0 24px rgba(0, 194, 255, 0.35);
-}
-
-.ma-switch-link {
-  font-size: 13px;
-  text-align: center;
-  margin: 18px 0 6px;
-  color: rgba(241, 245, 249, 0.8);
-  line-height: 1.5;
-}
-
-.ma-switch-link a {
-  text-decoration: none;
-  color: #00C2FF;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.3s;
-}
-
-.ma-switch-link a:hover {
-  text-decoration: underline;
-  color: #3B82F6;
-}
-
-.ma-success-banner {
-  text-align: center;
-  font-size: 13px;
-  color: #4ade80;
-  margin-bottom: 4px;
   font-weight: 500;
+  width: fit-content;
 }
 
-/* ── Welcome panels ──────────────────────────────────────────── */
+.ma-editorial-title {
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #f6f2f4;
+  margin-top: 16px;
+  text-wrap: balance;
+}
 
-.ma-welcome-section {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  width: 50%;
+.ma-editorial-sub {
+  font-size: 14px;
+  color: #968d93;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+.ma-trust-list {
   display: flex;
-  justify-content: center;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-.ma-welcome-section.signin {
-  right: 0;
-  text-align: right;
-  padding: 0 44px 60px 130px;
+.ma-trust-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #cfc6cb;
 }
 
-.ma-welcome-section.signup {
-  left: 0;
-  text-align: left;
-  padding: 0 130px 60px 44px;
-  pointer-events: none;
+.ma-trust-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.14);
+  color: #6ee7b7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.ma-welcome-section h2 {
-  text-transform: none;
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: #f8fafc;
-  letter-spacing: -0.03em;
+.ma-form-pane {
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.ma-welcome-section p {
-  font-size: 15px;
-  line-height: 1.65;
-  color: rgba(241, 245, 249, 0.82);
-  max-width: 280px;
+.ma-mode-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: #171316;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  margin-bottom: 24px;
 }
 
-.ma-welcome-section.signin p {
-  margin-left: auto;
+.ma-mode-tab {
+  flex: 1;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #968d93;
 }
 
-/* Welcome slide — signin */
-
-.ma-welcome-section.signin .slide-element {
-  transform: translateX(0);
-  transition: 0.7s ease;
-  opacity: 1;
-  filter: blur(0px);
+.ma-mode-tab.active {
+  background: linear-gradient(90deg, rgba(200, 162, 184, 0.38), rgba(200, 162, 184, 0.16));
+  border: 1px solid rgba(200, 162, 184, 0.35);
+  color: #f6f2f4;
 }
 
-.ma-welcome-section.signin .slide-element:nth-child(1) { transition-delay: 2s; }
-.ma-welcome-section.signin .slide-element:nth-child(2) { transition-delay: 2.1s; }
-
-.ma-auth-wrapper.toggled .ma-welcome-section.signin .slide-element {
-  transform: translateX(120%);
-  opacity: 0;
-  filter: blur(10px);
+.ma-form-title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
 }
 
-.ma-auth-wrapper.toggled .ma-welcome-section.signin .slide-element:nth-child(1) { transition-delay: 0s; }
-.ma-auth-wrapper.toggled .ma-welcome-section.signin .slide-element:nth-child(2) { transition-delay: 0.1s; }
-
-/* Welcome slide — signup */
-
-.ma-welcome-section.signup .slide-element {
-  transform: translateX(-120%);
-  transition: 0.7s ease;
-  opacity: 0;
-  filter: blur(10px);
+.ma-form-sub {
+  font-size: 13px;
+  color: #968d93;
+  margin-bottom: 20px;
 }
 
-.ma-welcome-section.signup .slide-element:nth-child(1) { transition-delay: 0s; }
-.ma-welcome-section.signup .slide-element:nth-child(2) { transition-delay: 0.1s; }
-
-.ma-auth-wrapper.toggled .ma-welcome-section.signup .slide-element {
-  transform: translateX(0%);
-  opacity: 1;
-  filter: blur(0);
+.ma-name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
-.ma-auth-wrapper.toggled .ma-welcome-section.signup .slide-element:nth-child(1) { transition-delay: 1.7s; }
-.ma-auth-wrapper.toggled .ma-welcome-section.signup .slide-element:nth-child(2) { transition-delay: 1.8s; }
+.ma-field {
+  margin-bottom: 14px;
+}
 
-/* ── Sliding background shapes ───────────────────────────────── */
+.ma-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #968d93;
+  margin-bottom: 6px;
+}
 
-.ma-background-shape {
+.ma-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ma-input-wrap input {
+  width: 100%;
+  padding: 11px 40px 11px 14px;
+  border-radius: 12px;
+  background: #171316;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f6f2f4;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ma-input-wrap input:focus {
+  border-color: #c8a2b8;
+}
+
+.ma-input-icon {
   position: absolute;
-  right: 0;
-  top: -5px;
-  height: 620px;
-  width: 880px;
-  background: linear-gradient(45deg, #0a1628, #00C2FF, #3B82F6);
-  transform: rotate(10deg) skewY(40deg);
-  transform-origin: bottom right;
-  transition: 1.5s ease;
-  transition-delay: 1.6s;
-  opacity: 0.92;
+  right: 12px;
+  color: #968d93;
+  display: flex;
+  align-items: center;
 }
 
-.ma-auth-wrapper.toggled .ma-background-shape {
-  transform: rotate(0deg) skewY(0deg);
-  transition-delay: 0.5s;
+.ma-submit-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #c8a2b8;
+  color: #131013;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.ma-secondary-shape {
-  position: absolute;
-  left: 250px;
-  top: 100%;
-  height: 720px;
-  width: 880px;
-  background: linear-gradient(160deg, #020817 0%, #0f1f3d 100%);
-  border-top: 3px solid #00C2FF;
-  transform: rotate(0deg) skewY(0deg);
-  transform-origin: bottom left;
-  transition: 1.5s ease;
-  transition-delay: 0.5s;
+.ma-submit-btn:hover:not(:disabled) {
+  background: #d8b7c8;
 }
 
-.ma-auth-wrapper.toggled .ma-secondary-shape {
-  transform: rotate(-11deg) skewY(-41deg);
-  transition-delay: 1.2s;
+.ma-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-/* ── Mobile ──────────────────────────────────────────────────── */
-
-@media (max-width: 768px) {
-  .ma-page {
-    padding: 16px;
-  }
-
-  .ma-brand {
-    margin-bottom: 20px;
-  }
-
-  .ma-auth-wrapper {
-    height: auto;
-    min-height: 520px;
-    border-radius: 16px;
-  }
-
-  .ma-auth-wrapper .ma-credentials-panel,
-  .ma-welcome-section {
-    width: 100%;
-    position: relative;
-  }
-
-  .ma-credentials-panel.signin,
-  .ma-credentials-panel.signup {
-    padding: 36px 28px;
-    left: 0;
-    right: 0;
-  }
-
-  .ma-credentials-panel.signin {
-    display: flex;
-    animation: maFadeInUp 0.6s ease forwards;
-  }
-
-  .ma-credentials-panel.signup {
-    display: none;
-  }
-
-  .ma-auth-wrapper.toggled .ma-credentials-panel.signin {
-    display: none;
-    animation: maFadeOutDown 0.6s ease forwards;
-  }
-
-  .ma-auth-wrapper.toggled .ma-credentials-panel.signup {
-    display: flex;
-    animation: maFadeInUp 0.6s ease forwards;
-  }
-
-  .ma-credentials-panel.signin .slide-element,
-  .ma-credentials-panel.signup .slide-element {
-    transform: translateY(0);
-    opacity: 1;
-    filter: blur(0);
-    animation: maSlideInUp 0.5s ease forwards;
-  }
-
-  .ma-credentials-panel.signin .slide-element:nth-child(1),
-  .ma-credentials-panel.signup .slide-element:nth-child(1) { animation-delay: 0.1s; opacity: 0; }
-  .ma-credentials-panel.signin .slide-element:nth-child(2),
-  .ma-credentials-panel.signup .slide-element:nth-child(2) { animation-delay: 0.15s; opacity: 0; }
-  .ma-credentials-panel.signin .slide-element:nth-child(3),
-  .ma-credentials-panel.signup .slide-element:nth-child(3) { animation-delay: 0.2s; opacity: 0; }
-  .ma-credentials-panel.signin .slide-element:nth-child(4),
-  .ma-credentials-panel.signup .slide-element:nth-child(4) { animation-delay: 0.25s; opacity: 0; }
-  .ma-credentials-panel.signin .slide-element:nth-child(5),
-  .ma-credentials-panel.signup .slide-element:nth-child(5) { animation-delay: 0.3s; opacity: 0; }
-  .ma-credentials-panel.signup .slide-element:nth-child(6) { animation-delay: 0.35s; opacity: 0; }
-  .ma-credentials-panel.signup .slide-element:nth-child(7) { animation-delay: 0.4s; opacity: 0; }
-  .ma-credentials-panel.signup .slide-element:nth-child(8) { animation-delay: 0.45s; opacity: 0; }
-
-  @keyframes maFadeInUp {
-    from { opacity: 0; transform: translateY(30px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @keyframes maFadeOutDown {
-    from { opacity: 1; transform: translateY(0); }
-    to { opacity: 0; transform: translateY(30px); }
-  }
-
-  @keyframes maSlideInUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  .ma-welcome-section {
-    display: none;
-  }
-
-  .ma-credentials-panel h2 {
-    font-size: 1.5rem;
-    margin-bottom: 4px;
-  }
-
-  .ma-background-shape,
-  .ma-secondary-shape {
-    display: none;
-  }
-
-  .ma-field-wrapper {
-    margin-top: 18px;
-  }
+.ma-error {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(242, 139, 130, 0.14);
+  border: 1px solid rgba(242, 139, 130, 0.32);
+  color: #f28b82;
+  font-size: 13px;
+  margin-bottom: 14px;
 }
 
-@media (max-width: 480px) {
-  .ma-credentials-panel.signin,
-  .ma-credentials-panel.signup {
-    padding: 28px 20px;
-  }
+.ma-success {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(110, 231, 183, 0.14);
+  border: 1px solid rgba(110, 231, 183, 0.32);
+  color: #6ee7b7;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
 
-  .ma-credentials-panel h2 {
-    font-size: 1.35rem;
+@media (max-width: 780px) {
+  .ma-shell {
+    grid-template-columns: 1fr;
   }
-
-  .ma-field-wrapper input,
-  .ma-field-wrapper label {
-    font-size: 14px;
+  .ma-editorial-pane {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 28px 24px;
   }
-
-  .ma-submit-button {
-    font-size: 14px;
-    height: 42px;
+  .ma-form-pane {
+    padding: 28px 24px;
   }
-
-  .ma-switch-link {
-    font-size: 12px;
+  .ma-name-row {
+    grid-template-columns: 1fr;
   }
 }

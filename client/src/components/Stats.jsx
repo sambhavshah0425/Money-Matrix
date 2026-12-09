@@ -1,122 +1,122 @@
-import React, { useRef } from "react";
+import { useMemo } from "react";
+import { formatINR } from "../utils/categories";
 
-// Mini sparkline using SVG path
-function Sparkline({ color, up = true }) {
-  const points = up
-    ? "0,40 15,35 30,38 45,28 60,20 75,15 90,10 105,5 120,2"
-    : "0,5 15,10 30,8 45,20 60,25 75,22 90,32 105,38 120,42";
-  return (
-    <svg width="120" height="44" viewBox="0 0 120 44" fill="none">
-      <defs>
-        <linearGradient id={`spark-${color}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.4" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polyline
-        points={points}
-        fill="none"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* fill area under line */}
-      <polyline
-        points={`0,44 ${points} 120,44`}
-        fill={`url(#spark-${color})`}
-      />
-    </svg>
-  );
+function formatMonthShort(ym) {
+  if (ym === "all") return "All Time";
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString("default", {
+    month: "short",
+    year: "2-digit",
+  });
 }
 
-const fmt = (n) =>
-  Number(n || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function Stats({
+  transactions = [],
+  summary,
+  selectedMonth = "all",
+  onSelectMonth,
+  monthOptions = [],
+}) {
+  const metrics = useMemo(() => {
+    let totalIncome = 0;
+    let totalExpense = 0;
 
-function Stats({ data }) {
-  const cards = [
-    {
-      label: "Total Balance",
-      value: data.balance,
-      trend: "+12.5%",
-      trendUp: true,
-      color: "#00C2FF",
-      borderColor: "#38bdf8",
-      glowColor: "rgba(56,189,248,0.3)",
-      icon: "💰",
-      sparkColor: "#00C2FF",
-    },
-    {
-      label: "Total Income",
-      value: data.totalIncome,
-      trend: "+16.2%",
-      trendUp: true,
-      color: "#22c55e",
-      borderColor: "#22c55e",
-      glowColor: "rgba(34,197,94,0.3)",
-      icon: "📈",
-      sparkColor: "#22c55e",
-    },
-    {
-      label: "Total Expenses",
-      value: data.totalExpense,
-      trend: "-5.4%",
-      trendUp: false,
-      color: "#ef4444",
-      borderColor: "#ef4444",
-      glowColor: "rgba(239,68,68,0.3)",
-      icon: "💸",
-      sparkColor: "#ef4444",
-    },
-    {
-      label: "Monthly Savings",
-      value: data.balance,
-      trend: "+28.7%",
-      trendUp: true,
-      color: "#a855f7",
-      borderColor: "#a855f7",
-      glowColor: "rgba(168,85,247,0.3)",
-      icon: "🏦",
-      sparkColor: "#a855f7",
-    },
-  ];
+    transactions.forEach((t) => {
+      const amt = Number(t.amount) || 0;
+      if (t.type === "income") totalIncome += amt;
+      else totalExpense += amt;
+    });
+
+    const balance =
+      selectedMonth === "all" && transactions.length === 0 && summary
+        ? summary.balance || 0
+        : totalIncome - totalExpense;
+
+    const now = new Date();
+    const activeKey =
+      selectedMonth !== "all"
+        ? selectedMonth
+        : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    let monthIncome = 0;
+    let monthExpense = 0;
+    transactions.forEach((t) => {
+      const d = new Date(t.date || t.createdAt);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      if (ym !== activeKey) return;
+      if (t.type === "income") monthIncome += Number(t.amount) || 0;
+      else monthExpense += Number(t.amount) || 0;
+    });
+
+    const monthSavings = monthIncome - monthExpense;
+    const savingsRate =
+      monthIncome > 0 ? Math.round((monthSavings / monthIncome) * 100) : null;
+
+    return {
+      totalIncome,
+      totalExpense,
+      balance,
+      monthSavings,
+      savingsRate,
+    };
+  }, [transactions, summary, selectedMonth]);
 
   return (
-    <div className="stats-grid">
-      {cards.map((c, i) => (
-        <div
-          key={i}
-          className="stat-card-new"
-          style={{
-            "--card-border": c.borderColor,
-            "--card-glow": c.glowColor,
-          }}
-        >
-          {/* Top row: label + icon */}
-          <div className="sc-top">
-            <p className="sc-label">{c.label.toUpperCase()}</p>
-            <span className="sc-icon">{c.icon}</span>
-          </div>
-
-          {/* Amount */}
-          <div className="sc-amount" style={{ color: "white" }}>
-            ₹{fmt(c.value)}
-          </div>
-
-          {/* Trend */}
-          <div className="sc-trend" style={{ color: c.trendUp ? "#22c55e" : "#ef4444" }}>
-            {c.trendUp ? "▲" : "▼"} {c.trend} from last month
-          </div>
-
-          {/* Mini sparkline */}
-          <div className="sc-spark">
-            <Sparkline color={c.sparkColor} up={c.trendUp} />
-          </div>
+    <div className="obsidian-card-glow">
+      <div className="card-head">
+        <div>
+          <span className="card-subtitle">Total Balance</span>
         </div>
-      ))}
+        <select
+          className="pill-select"
+          value={selectedMonth}
+          onChange={(e) => onSelectMonth?.(e.target.value)}
+          aria-label="Filter balance by month"
+        >
+          <option value="all">All Time</option>
+          {monthOptions.map((ym) => (
+            <option key={ym} value={ym}>
+              {formatMonthShort(ym)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="balance-amount tabular">
+        {metrics.balance < 0 ? "-" : ""}₹ {formatINR(Math.abs(metrics.balance), true)}
+      </div>
+
+      <div className="card-subtitle">
+        {transactions.length === 0
+          ? "Add or import transactions to track your balance"
+          : `Across ${transactions.length} recorded transaction${transactions.length === 1 ? "" : "s"}`}
+      </div>
+
+      <div className="metric-strip">
+        <div className="metric-mini">
+          <span className="metric-mini-label">Income</span>
+          <span className="metric-mini-val tabular" style={{ color: "var(--mint)" }}>
+            +₹{formatINR(metrics.totalIncome)}
+          </span>
+        </div>
+        <div className="metric-mini">
+          <span className="metric-mini-label">Expenses</span>
+          <span className="metric-mini-val tabular" style={{ color: "var(--rose)" }}>
+            -₹{formatINR(metrics.totalExpense)}
+          </span>
+        </div>
+        <div className="metric-mini">
+          <span className="metric-mini-label">Month Savings</span>
+          <span
+            className="metric-mini-val tabular"
+            style={{ color: metrics.monthSavings >= 0 ? "var(--mauve)" : "var(--rose)" }}
+          >
+            {metrics.savingsRate !== null
+              ? `${metrics.savingsRate}%`
+              : `₹${formatINR(metrics.monthSavings)}`}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

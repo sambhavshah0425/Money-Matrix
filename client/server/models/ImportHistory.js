@@ -22,7 +22,7 @@ const importHistorySchema = new mongoose.Schema(
 
     fileType: {
       type: String,
-      enum: ["pdf", "csv", "xlsx"],
+      enum: ["pdf", "csv", "xlsx", "xls"],
       required: true,
     },
 

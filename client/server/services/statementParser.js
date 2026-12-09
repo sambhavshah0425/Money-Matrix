@@ -1,30 +1,27 @@
 /**
  * statementParser.js
  *
- * Dispatches to the correct sub-parser based on file extension/MIME type.
- * All parsers return a normalized array of transaction objects:
- *
+ * Parses CSV, XLSX/XLS, and PDF bank statements into normalized transaction objects:
  * {
  *   date:           Date,
  *   amount:         Number,
  *   type:           "income" | "expense",
- *   rawDescription: String,   // full bank text
- *   merchant:       String,   // clean merchant name
- *   category:       String,   // from categorizer
- *   confidence:     Number,   // 0–1
+ *   rawDescription: String,
+ *   merchant:       String,
+ *   category:       String,
+ *   confidence:     Number (0–1),
  * }
  */
 
 const fs = require("fs");
 const path = require("path");
+const { Readable } = require("stream");
 const categorize = require("../utils/categorizer");
 const { detectMerchant } = require("./merchantDetector");
 
-// ── Confidence helpers ─────────────────────────────────────────────────────────
+const SUMMARY_LINE_RE =
+  /\b(opening balance|closing balance|brought forward|carried forward|total debit|total credit|statement summary|balance b\/f|balance c\/f)\b/i;
 
-/**
- * Calculate a 0–1 confidence score from parsing signals.
- */
 function calcConfidence({ dateOk, amountOk, merchantOk, categoryOk }) {
   return (
     (dateOk ? 0.25 : 0) +
@@ -35,164 +32,382 @@ function calcConfidence({ dateOk, amountOk, merchantOk, categoryOk }) {
 }
 
 /**
- * Determine transaction type from amount sign or credit/debit hints.
+ * Parse a cell/string amount like "₹1,234.50", "(500.00)", "-500.00", "1,234.50 Cr".
+ * Returns { value: Number (positive), isNegative: Boolean, marker: "income"|"expense"|null }
  */
-function detectType(amount, rawDescription) {
-  if (amount < 0) return "expense";
-
-  const lower = (rawDescription || "").toLowerCase();
-  if (
-    lower.includes("salary") ||
-    lower.includes("credit") ||
-    lower.includes("refund") ||
-    lower.includes("interest") ||
-    lower.includes("dividend") ||
-    lower.includes("cashback")
-  ) {
-    return "income";
+function parseAmountCell(raw) {
+  if (raw === null || raw === undefined) {
+    return { value: 0, isNegative: false, marker: null };
   }
-  return "expense";
+  if (typeof raw === "number") {
+    return {
+      value: Math.abs(raw),
+      isNegative: raw < 0,
+      marker: raw < 0 ? "expense" : null,
+    };
+  }
+
+  let str = String(raw).trim();
+  if (!str || str === "-" || str === "--") {
+    return { value: 0, isNegative: false, marker: null };
+  }
+
+  let marker = null;
+  if (/\bcr\b/i.test(str)) marker = "income";
+  else if (/\bdr\b/i.test(str)) marker = "expense";
+
+  let isNegative = false;
+  if (str.startsWith("(") && str.endsWith(")")) {
+    isNegative = true;
+    str = str.slice(1, -1);
+  }
+  if (str.startsWith("-")) {
+    isNegative = true;
+  }
+
+  const cleaned = str.replace(/[₹$€£,\s]|(cr|dr)\.?/gi, "");
+  const num = parseFloat(cleaned);
+  if (!Number.isFinite(num) || num === 0) {
+    return { value: 0, isNegative, marker };
+  }
+
+  return {
+    value: Math.abs(num),
+    isNegative: isNegative || num < 0,
+    marker: marker || (isNegative || num < 0 ? "expense" : null),
+  };
 }
 
 /**
- * Normalise a single raw parsed row into the standard output shape.
+ * Determine transaction type from explicit markers or description heuristics.
+ * Never treats "credit card" bill payment as income.
  */
-function normaliseRow(rawDescription, amountRaw, dateRaw) {
-  const amount = Math.abs(parseFloat(String(amountRaw).replace(/[₹,\s]/g, "")));
-  const dateOk = Boolean(dateRaw && !isNaN(new Date(dateRaw).getTime()));
-  const amountOk = !isNaN(amount) && amount > 0;
-  const merchant = detectMerchant(rawDescription);
-  const category = categorize(rawDescription);
+function detectType(rawDescription, explicitType = null) {
+  if (explicitType === "income" || explicitType === "expense") {
+    return explicitType;
+  }
+
+  const upper = (rawDescription || "").toUpperCase();
+  if (/\/DR\/|\bUPI[-\s]?DR\b|\bNEFT[-\s]?DR\b|\bIMPS[-\s]?DR\b|\(DR\)/.test(upper)) {
+    return "expense";
+  }
+  if (/\/CR\/|\bUPI[-\s]?CR\b|\bNEFT[-\s]?CR\b|\bIMPS[-\s]?CR\b|\(CR\)/.test(upper)) {
+    return "income";
+  }
+
+  const lower = (rawDescription || "").toLowerCase();
+  if (lower.includes("credit card")) {
+    return "expense";
+  }
+
+  if (
+    lower.includes("salary") ||
+    lower.includes("credited") ||
+    lower.includes("refund") ||
+    lower.includes("interest") ||
+    lower.includes("dividend") ||
+    lower.includes("cashback") ||
+    lower.includes("reimbursement") ||
+    lower.includes("stipend") ||
+    lower.includes("payroll")
+  ) {
+    return "income";
+  }
+
+  return "expense";
+}
+
+function normaliseRow(rawDescription, amountNumber, dateObj, explicitType = null) {
+  const cleanDesc = String(rawDescription || "").replace(/\s+/g, " ").trim();
+  const amount = Math.abs(Number(amountNumber) || 0);
+  const dateOk = Boolean(dateObj instanceof Date && !isNaN(dateObj.getTime()));
+  const amountOk = Number.isFinite(amount) && amount > 0;
+  const merchant = detectMerchant(cleanDesc);
+  const category = categorize(cleanDesc);
   const categoryOk = category !== "Review Needed";
   const merchantOk = merchant !== "Unknown";
 
-  const type = detectType(
-    parseFloat(String(amountRaw).replace(/[₹,\s]/g, "")),
-    rawDescription
-  );
-
-  // Override type to income if category says so
-  const finalType =
-    category === "Income" ? "income" : type;
+  let finalType = detectType(cleanDesc, explicitType);
+  if (!explicitType && category === "Income") {
+    finalType = "income";
+  }
 
   return {
-    date: dateOk ? new Date(dateRaw) : new Date(),
-    amount: amountOk ? amount : 0,
+    date: dateOk ? dateObj : new Date(),
+    amount: amountOk ? Number(amount.toFixed(2)) : 0,
     type: finalType,
-    rawDescription: (rawDescription || "").trim(),
+    rawDescription: cleanDesc,
     merchant,
     category,
     confidence: calcConfidence({ dateOk, amountOk, merchantOk, categoryOk }),
   };
 }
 
-// ── Date parsing helper ───────────────────────────────────────────────────────
-const DATE_FORMATS = [
-  // DD/MM/YYYY or DD-MM-YYYY
-  /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/,
-  // YYYY-MM-DD
-  /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/,
-  // DD MMM YYYY e.g. "01 Jan 2026"
-  /^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/,
-  // DDMonYYYY e.g. "01Jan2026"
-  /^(\d{2})([A-Za-z]{3})(\d{4})$/,
-];
+// ── Date parsing (Indian DD/MM/YYYY & DD/MM/YY prioritized before US MM/DD/YYYY) ──
+
+const MONTHS = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
+};
+
+function expandYear(yStr) {
+  const y = parseInt(yStr, 10);
+  if (yStr.length === 2) return y >= 70 ? 1900 + y : 2000 + y;
+  return y;
+}
+
+function makeValidDate(year, monthIdx, day) {
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
+  const d = new Date(year, monthIdx, day);
+  if (
+    isNaN(d.getTime()) ||
+    d.getFullYear() !== year ||
+    d.getMonth() !== monthIdx ||
+    d.getDate() !== day
+  ) {
+    return null;
+  }
+  return d;
+}
 
 function parseDate(raw) {
-  if (!raw) return null;
+  if (!raw && raw !== 0) return null;
+  if (raw instanceof Date) {
+    return isNaN(raw.getTime()) ? null : raw;
+  }
+
+  // Excel serial number (days since 1899-12-30)
+  if (typeof raw === "number" && raw > 20000 && raw < 80000) {
+    const d = new Date(Math.round((raw - 25569) * 86400 * 1000));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
   const str = String(raw).trim();
+  if (!str) return null;
 
-  // Try native parse first (handles ISO and many others)
+  if (/^\d{5}(\.\d+)?$/.test(str)) {
+    const serial = parseFloat(str);
+    if (serial > 20000 && serial < 80000) {
+      const d = new Date(Math.round((serial - 25569) * 86400 * 1000));
+      if (!isNaN(d.getTime())) return d;
+    }
+  }
+
+  // YYYY-MM-DD or YYYY/MM/DD (with optional time)
+  const ymd = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/);
+  if (ymd) {
+    const d = makeValidDate(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+    if (d) return d;
+  }
+
+  // DD/MM/YYYY, DD-MM-YYYY, DD/MM/YY, DD-MM-YY
+  const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s.*)?$/);
+  if (dmy) {
+    const p1 = parseInt(dmy[1], 10);
+    const p2 = parseInt(dmy[2], 10);
+    const yr = expandYear(dmy[3]);
+    // Prefer DD/MM unless p2 > 12 (then MM/DD)
+    if (p2 >= 1 && p2 <= 12) {
+      const d = makeValidDate(yr, p2 - 1, p1);
+      if (d) return d;
+    }
+    if (p1 >= 1 && p1 <= 12) {
+      const d = makeValidDate(yr, p1 - 1, p2);
+      if (d) return d;
+    }
+  }
+
+  // DD Mon YYYY / DD-Mon-YYYY / DDMonYY
+  const dmon = str.match(/^(\d{1,2})[\s\-\/]?([A-Za-z]{3,4})[\s\-\/]?(\d{2,4})$/);
+  if (dmon) {
+    const monthIdx = MONTHS[dmon[2].toLowerCase()];
+    if (monthIdx !== undefined) {
+      const d = makeValidDate(expandYear(dmon[3]), monthIdx, parseInt(dmon[1], 10));
+      if (d) return d;
+    }
+  }
+
+  // Fallback native parse
   const native = new Date(str);
-  if (!isNaN(native.getTime())) return native;
+  return isNaN(native.getTime()) ? null : native;
+}
 
-  // Try DD/MM/YYYY
-  const ddmm = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (ddmm) {
-    const d = new Date(`${ddmm[3]}-${ddmm[2].padStart(2, "0")}-${ddmm[1].padStart(2, "0")}`);
-    if (!isNaN(d.getTime())) return d;
+// ── Shared tabular row extractor (CSV & XLSX) ────────────────────────────────
+
+function normalizeHeaderKey(k) {
+  return String(k || "")
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function findColumnKey(normalizedKeys, aliases) {
+  for (const alias of aliases) {
+    const exact = normalizedKeys.find((k) => k === alias);
+    if (exact) return exact;
   }
-
-  // Try DD Mon YYYY
-  const ddmon = str.match(/^(\d{1,2})[\/\-\s]([A-Za-z]{3})[\/\-\s](\d{4})$/);
-  if (ddmon) {
-    const d = new Date(`${ddmon[1]} ${ddmon[2]} ${ddmon[3]}`);
-    if (!isNaN(d.getTime())) return d;
+  for (const alias of aliases) {
+    const partial = normalizedKeys.find((k) => k.includes(alias));
+    if (partial) return partial;
   }
-
   return null;
+}
+
+function isHeaderRowValues(cells) {
+  const joined = cells.map((c) => normalizeHeaderKey(c)).filter(Boolean);
+  if (joined.length < 2) return false;
+  const hasDate = joined.some((h) => h.includes("date"));
+  const hasDesc = joined.some((h) =>
+    ["description", "narration", "particulars", "remarks", "merchant", "details"].some((w) =>
+      h.includes(w)
+    )
+  );
+  const hasAmt = joined.some((h) =>
+    ["amount", "debit", "credit", "withdrawal", "deposit", "value"].some((w) =>
+      h.includes(w)
+    )
+  );
+  return hasDate && (hasDesc || hasAmt);
+}
+
+function extractRowObject(rawRow) {
+  const cleanRow = {};
+  for (const [k, v] of Object.entries(rawRow)) {
+    const nk = normalizeHeaderKey(k);
+    if (nk) cleanRow[nk] = v;
+  }
+
+  const keys = Object.keys(cleanRow);
+  const dateKey = findColumnKey(keys, [
+    "transaction date", "txn date", "date", "value date", "posting date",
+  ]);
+  const descKey = findColumnKey(keys, [
+    "narration", "description", "particulars", "transaction remarks", "remarks", "merchant", "details",
+  ]);
+  const debitKey = findColumnKey(keys, [
+    "debit amount", "withdrawal amt.", "withdrawal amt", "withdrawals", "withdrawal", "debit", "dr",
+  ]);
+  const creditKey = findColumnKey(keys, [
+    "credit amount", "deposit amt.", "deposit amt", "deposits", "deposit", "credit", "cr",
+  ]);
+  const amountKey = findColumnKey(keys, [
+    "amount", "txn amount", "transaction amount", "value",
+  ]);
+  const typeKey = findColumnKey(keys, ["dr/cr", "cr/dr", "type", "txn type"]);
+
+  const rawDesc = descKey ? String(cleanRow[descKey] ?? "").trim() : "";
+  const rawDate = dateKey ? cleanRow[dateKey] : "";
+  const parsedDate = parseDate(rawDate);
+
+  if (SUMMARY_LINE_RE.test(rawDesc)) return null;
+
+  let amount = 0;
+  let explicitType = null;
+
+  if (debitKey || creditKey) {
+    const dAmt = debitKey ? parseAmountCell(cleanRow[debitKey]) : { value: 0 };
+    const cAmt = creditKey ? parseAmountCell(cleanRow[creditKey]) : { value: 0 };
+
+    if (dAmt.value > 0 && cAmt.value === 0) {
+      amount = dAmt.value;
+      explicitType = "expense";
+    } else if (cAmt.value > 0 && dAmt.value === 0) {
+      amount = cAmt.value;
+      explicitType = "income";
+    } else if (dAmt.value > 0) {
+      amount = dAmt.value;
+      explicitType = "expense";
+    } else if (cAmt.value > 0) {
+      amount = cAmt.value;
+      explicitType = "income";
+    }
+  }
+
+  if (amount === 0 && amountKey) {
+    const aCell = parseAmountCell(cleanRow[amountKey]);
+    amount = aCell.value;
+    if (aCell.marker) explicitType = aCell.marker;
+  }
+
+  if (typeKey && cleanRow[typeKey]) {
+    const tVal = String(cleanRow[typeKey]).trim().toUpperCase();
+    if (["CR", "C", "CREDIT", "INCOME", "DEPOSIT"].includes(tVal)) {
+      explicitType = "income";
+    } else if (["DR", "D", "DEBIT", "EXPENSE", "WITHDRAWAL"].includes(tVal)) {
+      explicitType = "expense";
+    }
+  }
+
+  if (!rawDesc && amount === 0) return null;
+  if (amount <= 0) return null;
+
+  return normaliseRow(rawDesc, amount, parsedDate, explicitType);
 }
 
 // ── CSV Parser ────────────────────────────────────────────────────────────────
 
 async function parseCSV(filePath) {
-  return new Promise((resolve, reject) => {
-    const csvParser = require("csv-parser");
-    const results = [];
+  const csvParser = require("csv-parser");
+  const rawContent = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+  const lines = rawContent.split(/\r?\n/);
 
-    fs.createReadStream(filePath)
+  // Skip bank statement metadata lines before the actual header row
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(lines.length, 40); i++) {
+    const cells = lines[i].split(",").map((c) => c.replace(/^"|"$/g, ""));
+    if (isHeaderRowValues(cells)) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  const slicedCsv = lines.slice(headerIdx).join("\n");
+
+  return new Promise((resolve, reject) => {
+    const results = [];
+    Readable.from([slicedCsv])
       .pipe(csvParser())
       .on("data", (row) => {
-        // Flexible column name aliases
-        const rawDesc =
-          row["Description"] || row["Narration"] || row["Merchant"] ||
-          row["NARRATION"] || row["DESCRIPTION"] || row["Particulars"] ||
-          row["particulars"] || "";
-
-        const amountRaw =
-          row["Amount"] || row["Debit Amount"] || row["Credit Amount"] ||
-          row["AMOUNT"] || row["Debit"] || row["Credit"] ||
-          row["Value"] || row["WITHDRAWAL AMT."] || row["DEPOSIT AMT."] || "0";
-
-        const dateRaw =
-          row["Date"] || row["Transaction Date"] || row["Txn Date"] ||
-          row["DATE"] || row["VALUE DATE"] || row["Posting Date"] || "";
-
-        const parsed = parseDate(dateRaw);
-        const tx = normaliseRow(rawDesc, amountRaw, parsed);
-
-        // Skip completely empty rows
-        if (!rawDesc && tx.amount === 0) return;
-        results.push(tx);
+        const tx = extractRowObject(row);
+        if (tx) results.push(tx);
       })
       .on("end", () => resolve(results))
       .on("error", reject);
   });
 }
 
-// ── XLSX Parser ───────────────────────────────────────────────────────────────
+// ── XLSX / XLS Parser ─────────────────────────────────────────────────────────
 
 function parseXLSX(filePath) {
   const XLSX = require("xlsx");
-  const workbook = XLSX.readFile(filePath);
+  const workbook = XLSX.readFile(filePath, { cellDates: true });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+  const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: true });
 
+  if (!matrix || matrix.length === 0) return [];
+
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(matrix.length, 40); i++) {
+    if (Array.isArray(matrix[i]) && isHeaderRowValues(matrix[i])) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  const headers = matrix[headerIdx].map((h) => String(h ?? "").trim());
   const results = [];
 
-  for (const row of rows) {
-    const keys = Object.keys(row).map((k) => k.toLowerCase());
-
-    const getCol = (...candidates) => {
-      for (const c of candidates) {
-        const found = Object.keys(row).find((k) =>
-          k.toLowerCase().includes(c.toLowerCase())
-        );
-        if (found && row[found] !== "") return String(row[found]);
-      }
-      return "";
-    };
-
-    const rawDesc = getCol("description", "narration", "particulars", "merchant", "remarks");
-    const amountRaw = getCol("amount", "debit", "withdrawal", "credit", "deposit", "value");
-    const dateRaw = getCol("date", "txn date", "transaction date", "value date", "posting");
-
-    if (!rawDesc && !amountRaw) continue; // skip empty rows
-
-    const parsed = parseDate(dateRaw);
-    const tx = normaliseRow(rawDesc, amountRaw, parsed);
-    results.push(tx);
+  for (let r = headerIdx + 1; r < matrix.length; r++) {
+    const rowArr = matrix[r];
+    if (!Array.isArray(rowArr)) continue;
+    const rowObj = {};
+    headers.forEach((h, idx) => {
+      if (h) rowObj[h] = rowArr[idx] ?? "";
+    });
+    const tx = extractRowObject(rowObj);
+    if (tx) results.push(tx);
   }
 
   return results;
@@ -201,12 +416,7 @@ function parseXLSX(filePath) {
 // ── PDF Parser ────────────────────────────────────────────────────────────────
 
 async function parsePDF(filePath, password) {
-  // Use pdfjs-dist v3 (legacy CJS build) for reliable password-protected PDF support.
-  // pdf-parse v1.1.1 does not reliably forward the password option to pdfjs,
-  // so we call pdfjs-dist ourselves and handle the onPassword callback explicitly.
   const pdfjsLib = require("pdfjs-dist/legacy/build/pdf.js");
-
-  // In Node.js there is no worker thread — disable it to avoid warnings.
   pdfjsLib.GlobalWorkerOptions.workerSrc = "";
 
   const buffer = fs.readFileSync(filePath);
@@ -214,16 +424,11 @@ async function parsePDF(filePath, password) {
   return new Promise((resolve, reject) => {
     const loadingTask = pdfjsLib.getDocument({
       data: new Uint8Array(buffer),
-      // Pass password upfront; pdfjs will also call onPassword if it is wrong/missing
       password: password || "",
-      // Suppress worker in Node environment
       useWorkerFetch: false,
       isEvalSupported: false,
     });
 
-    // onPassword is called by pdfjs when the PDF requires a password.
-    // reason === 1  →  NEED_PASSWORD   (no password supplied)
-    // reason === 2  →  INCORRECT_PASSWORD (password was wrong)
     loadingTask.onPassword = (_updateCallback, reason) => {
       const e = new Error(
         "This PDF is password-protected. Please provide the document password."
@@ -241,13 +446,7 @@ async function parsePDF(filePath, password) {
           const page = await pdfDocument.getPage(i);
           const content = await page.getTextContent();
 
-          // ── Position-aware row reconstruction ──────────────────────────
-          // Bank statements are tabular. pdfjs returns each word/cell as a
-          // separate item with an (x, y) transform. Naive join(" ") mixes
-          // up columns. Group items by Y (row) and sort by X (column) so
-          // rows come out in the correct left-to-right reading order.
-          const Y_TOL = 3; // pts — items within 3pt share the same row
-
+          const Y_TOL = 3;
           const items = content.items
             .filter((it) => it.str && it.str.trim())
             .map((it) => ({
@@ -263,7 +462,6 @@ async function parsePDF(filePath, password) {
             else rows.push({ y: item.y, items: [item] });
           }
 
-          // PDF Y-axis is bottom-up → sort descending for top-to-bottom reading
           rows.sort((a, b) => b.y - a.y);
 
           const pageLines = rows.map((row) => {
@@ -274,13 +472,9 @@ async function parsePDF(filePath, password) {
           fullText += pageLines.join("\n") + "\n";
         }
 
-        // Debug: log first 800 chars so we can tune the parser if needed
-        console.log("[parsePDF] Raw text preview:\n" + fullText.slice(0, 800));
-
         resolve(extractTransactionsFromText(fullText));
       })
       .catch((err) => {
-        // Only catch genuine password errors — not unrelated parsing errors
         if (
           err.name === "PasswordException" ||
           (err.message || "").toLowerCase().includes("no password") ||
@@ -298,86 +492,84 @@ async function parsePDF(filePath, password) {
   });
 }
 
-
-/**
- * Parser for Indian bank statement layouts (Axis / SBI / HDFC / ICICI etc.).
- *
- * Column order on each transaction row:
- *   Date | Particulars | Instrument# | Withdraw (DR) | Deposit (CR) | Balance
- *
- * Rules:
- *   1. Last decimal amount on the line = running BALANCE → always skip it.
- *   2. Second-to-last decimal amount   = actual transaction (withdraw or deposit).
- *   3. Type resolved by (in priority order):
- *        a. UPI/DR or UPI/CR in the description
- *        b. Description keyword heuristic (salary, refund, etc.)
- */
 function extractTransactionsFromText(text) {
   const results = [];
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
 
-  const DATE_LINE_RE = /^(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{1,2}\s+[A-Za-z]{3}\s+\d{4})/;
-  const AMOUNT_RE = /[\d,]+\.\d{2}/g;
+  const DATE_LINE_RE =
+    /^(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{1,2}[\s\-][A-Za-z]{3}[\s\-]\d{2,4})/;
+  const AMOUNT_RE = /([\d,]+\.\d{2})(?:\s*(Cr|Dr)\.?)?/gi;
 
-  for (const line of lines) {
-    if (!DATE_LINE_RE.test(line)) continue;
+  let pendingDateLine = null;
 
-    const dateMatch = line.match(DATE_LINE_RE);
+  for (const rawLine of lines) {
+    if (SUMMARY_LINE_RE.test(rawLine)) {
+      pendingDateLine = null;
+      continue;
+    }
+
+    let line = rawLine;
+    let dateMatch = line.match(DATE_LINE_RE);
+
+    if (!dateMatch) {
+      if (pendingDateLine && /[\d,]+\.\d{2}/.test(line)) {
+        line = `${pendingDateLine}  ${line}`;
+        dateMatch = line.match(DATE_LINE_RE);
+        pendingDateLine = null;
+      } else {
+        // Continuation line of previous transaction's narration
+        if (
+          results.length > 0 &&
+          !/[\d,]+\.\d{2}/.test(line) &&
+          !/^(page\s+\d+|statement|date\s+particulars|opening|closing)/i.test(line) &&
+          line.length < 120
+        ) {
+          const prev = results[results.length - 1];
+          prev.rawDescription = `${prev.rawDescription} ${line}`.replace(/\s+/g, " ").trim();
+          prev.merchant = detectMerchant(prev.rawDescription);
+          const newCat = categorize(prev.rawDescription);
+          if (prev.category === "Review Needed" && newCat !== "Review Needed") {
+            prev.category = newCat;
+          }
+        }
+        continue;
+      }
+    }
+
     const parsedDate = parseDate(dateMatch[0]);
+    if (!parsedDate) continue;
 
-    // Collect ALL decimal amounts with their positions
-    const allAmounts = [...line.matchAll(AMOUNT_RE)].map((m) => ({
-      value: parseFloat(m[0].replace(/,/g, "")),
-      index: m.index,
-    }));
+    const matches = [...line.matchAll(AMOUNT_RE)];
+    const allAmounts = matches
+      .map((m) => ({
+        value: parseFloat(m[1].replace(/,/g, "")),
+        marker: m[2] ? (m[2].toLowerCase() === "cr" ? "income" : "expense") : null,
+        index: m.index,
+      }))
+      .filter((a) => Number.isFinite(a.value) && a.value > 0);
 
-    // Need at least 2 amounts: [txn_amount, running_balance]
-    if (allAmounts.length < 2) continue;
+    if (allAmounts.length === 0) {
+      // Line has a date + description, amounts may be on the next line
+      pendingDateLine = line;
+      continue;
+    }
+    pendingDateLine = null;
 
-    // Last amount = running balance → skip it
-    // Second-to-last = actual withdraw or deposit amount
-    const txAmount = allAmounts[allAmounts.length - 2].value;
-    if (!txAmount || txAmount <= 0) continue;
+    // If 2+ non-zero amounts exist, last is typically running balance and second-to-last is txn amount.
+    // If only 1 non-zero amount exists, use it directly.
+    const txAmountObj =
+      allAmounts.length >= 2 ? allAmounts[allAmounts.length - 2] : allAmounts[0];
+    const txAmount = txAmountObj.value;
 
-    // Description: everything between the date and the first decimal amount
     const afterDate = line.slice(dateMatch[0].length).trim();
     const firstAmtIdx = afterDate.search(/[\d,]+\.\d{2}/);
     const rawDesc =
       firstAmtIdx > 0 ? afterDate.slice(0, firstAmtIdx).trim() : afterDate.trim();
 
-    if (!rawDesc) continue;
+    if (!rawDesc || SUMMARY_LINE_RE.test(rawDesc)) continue;
 
-    // Determine type from explicit DR / CR markers first
-    const upper = rawDesc.toUpperCase();
-    let txType;
-    if (/\/DR\/|UPI[-\s]?DR|\bNEFT[-\s]?DR\b|\bIMPS[-\s]?DR\b/.test(upper)) {
-      txType = "expense";
-    } else if (/\/CR\/|UPI[-\s]?CR|\bNEFT[-\s]?CR\b|\bIMPS[-\s]?CR\b/.test(upper)) {
-      txType = "income";
-    } else {
-      // Fall back to keyword heuristic (treats as expense by default)
-      txType = detectType(-Math.abs(txAmount), rawDesc);
-    }
-
-    const merchant = detectMerchant(rawDesc);
-    const category = categorize(rawDesc);
-    // If the categorizer is confident it's Income, respect that
-    const finalType = category === "Income" ? "income" : txType;
-
-    results.push({
-      date: parsedDate || new Date(),
-      amount: txAmount,
-      type: finalType,
-      rawDescription: rawDesc,
-      merchant,
-      category,
-      confidence: calcConfidence({
-        dateOk: !!parsedDate,
-        amountOk: txAmount > 0,
-        merchantOk: merchant !== "Unknown",
-        categoryOk: category !== "Review Needed",
-      }),
-    });
+    const tx = normaliseRow(rawDesc, txAmount, parsedDate, txAmountObj.marker);
+    results.push(tx);
   }
 
   return results;
@@ -385,17 +577,6 @@ function extractTransactionsFromText(text) {
 
 // ── Main dispatcher ───────────────────────────────────────────────────────────
 
-/**
- * Parse an uploaded file and return normalised transaction array.
- * Always deletes the temp file after parsing (except on PDF_PASSWORD_REQUIRED
- * so the caller can retry with the correct password).
- *
- * @param {string} filePath      — path to uploaded temp file
- * @param {string} mimeType      — MIME type of the upload
- * @param {string} originalName  — original filename (used for extension detection)
- * @param {string} [password]    — optional PDF password
- * @returns {Promise<Array>}
- */
 async function parseStatement(filePath, mimeType, originalName, password) {
   const ext = path.extname(originalName || "").toLowerCase();
   let passwordRequired = false;
@@ -413,11 +594,9 @@ async function parseStatement(filePath, mimeType, originalName, password) {
     ) {
       transactions = parseXLSX(filePath);
     } else {
-      // Default: CSV
       transactions = await parseCSV(filePath);
     }
 
-    // Filter out rows with 0 amount (likely header echoes)
     return transactions.filter((t) => t.amount > 0);
   } catch (err) {
     if (err.code === "PDF_PASSWORD_REQUIRED") {
@@ -425,7 +604,6 @@ async function parseStatement(filePath, mimeType, originalName, password) {
     }
     throw err;
   } finally {
-    // Clean up temp file — but NOT if we need a password retry
     if (!passwordRequired) {
       try {
         if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -436,4 +614,11 @@ async function parseStatement(filePath, mimeType, originalName, password) {
   }
 }
 
-module.exports = { parseStatement };
+module.exports = {
+  parseStatement,
+  parseDate,
+  parseAmountCell,
+  extractTransactionsFromText,
+  parseCSV,
+  parseXLSX,
+};

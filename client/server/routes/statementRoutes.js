@@ -1,8 +1,12 @@
 const express = require("express");
 const router = express.Router();
+const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
 const authMiddleware = require("../middleware/authMiddleware");
+
+const uploadsDir = path.join(__dirname, "../uploads");
+fs.mkdirSync(uploadsDir, { recursive: true });
 
 const {
   uploadStatement,
@@ -25,7 +29,8 @@ const ALLOWED_EXTS = new Set([".pdf", ".csv", ".xlsx", ".xls"]);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, "../uploads"));
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
     const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

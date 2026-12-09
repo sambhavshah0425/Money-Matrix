@@ -94,14 +94,28 @@ const importTransactions = async (req, res) => {
   try {
     const { transactions, fileName, fileType } = req.body;
 
-    if (!transactions || transactions.length === 0) {
+    if (!Array.isArray(transactions) || transactions.length === 0) {
       return res.status(400).json({ message: "No transactions to import." });
     }
 
     const userId = req.user.id;
+    const validFileType = ["pdf", "csv", "xlsx", "xls"].includes(String(fileType).toLowerCase())
+      ? String(fileType).toLowerCase()
+      : "csv";
+
+    const normalizedInput = transactions
+      .filter((t) => Number(t.amount) > 0)
+      .map((t) => ({
+        ...t,
+        type: t.type === "income" ? "income" : "expense",
+        amount: Number(t.amount),
+        category: t.category || "Review Needed",
+        merchant: (t.merchant || "").trim(),
+        rawDescription: (t.rawDescription || t.description || "").trim(),
+      }));
 
     // 1. Deduplicate against existing DB records
-    const { toImport, skipped } = await detectDuplicates(userId, transactions);
+    const { toImport, skipped } = await detectDuplicates(userId, normalizedInput);
 
     if (toImport.length === 0) {
       return res.json({
@@ -122,12 +136,12 @@ const importTransactions = async (req, res) => {
       type: t.type,
       amount: Number(t.amount),
       category: t.category,
-      description: t.merchant || t.rawDescription, // human-friendly description field
+      description: t.merchant || t.rawDescription || t.category,
       merchant: t.merchant,
       rawDescription: t.rawDescription,
+      paymentMode: "Bank",
       date: t.date ? new Date(t.date) : new Date(),
       confidence: t.confidence,
-      // importBatchId is added after the ImportHistory doc is created
     }));
 
     // 3. Create ImportHistory first to get the _id
@@ -152,7 +166,7 @@ const importTransactions = async (req, res) => {
       userId,
       batchId: batchTag,
       fileName: fileName || "statement",
-      fileType: fileType || "csv",
+      fileType: validFileType,
       importedCount: toImport.length,
       skippedCount: skipped.length,
       totalAmount: totalIncome + totalExpense,
@@ -263,10 +277,11 @@ const retryWithPassword = async (req, res) => {
       });
     }
 
-    // Security: ensure the file is inside the uploads directory
-    const uploadsDir = require("path").join(__dirname, "../uploads");
-    const resolvedPath = require("path").resolve(savedFilePath);
-    if (!resolvedPath.startsWith(uploadsDir)) {
+    // Security: ensure the file is strictly inside the uploads directory
+    const path = require("path");
+    const uploadsDir = path.resolve(__dirname, "../uploads");
+    const resolvedPath = path.resolve(savedFilePath);
+    if (!resolvedPath.startsWith(uploadsDir + path.sep)) {
       return res.status(403).json({ message: "Invalid file path." });
     }
 

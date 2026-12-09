@@ -1,592 +1,452 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  BrandMark,
+  BudgetIcon,
+  CheckIcon,
+  InsightsIcon,
+  ReportsIcon,
+  StatementsIcon,
+} from "../components/Icons";
 import "./LandingPage.css";
 
-/* ── Helper: scroll-reveal ──────────────────────────────────── */
-function useScrollReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll(".lp-fade-up");
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add("lp-visible");
-            io.unobserve(e.target);
-          }
-        }),
-      { threshold: 0.12 }
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, []);
-}
+const TAGLINE_WORDS = [
+  "Built",
+  "for",
+  "financial",
+  "clarity",
+  "instead",
+  "of",
+  "noisy",
+  "spreadsheets",
+  "and",
+  "guesswork.",
+];
 
-/* ── Helper: sticky nav ─────────────────────────────────────── */
-function useStickyNav() {
-  useEffect(() => {
-    const nav = document.getElementById("lp-navbar");
-    const onScroll = () => {
-      if (!nav) return;
-      if (window.scrollY > 20) nav.classList.add("lp-nav--scrolled");
-      else nav.classList.remove("lp-nav--scrolled");
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-}
+const FAQS = [
+  {
+    q: "Which bank statement formats can I upload?",
+    a: "Money Matrix parses PDF, CSV, XLSX, and XLS statements, including password protected Indian bank PDFs.",
+  },
+  {
+    q: "How does duplicate detection work on repeated imports?",
+    a: "Each row is fingerprinted by your user ID, transaction date, exact amount, and normalized description so overlapping statement exports are skipped automatically.",
+  },
+  {
+    q: "Can I fix categories after importing a statement?",
+    a: "Yes. You can adjust categories and income or expense types in the upload preview table, or edit any saved transaction later from the ledger.",
+  },
+  {
+    q: "Are monthly budgets tied to real transactions?",
+    a: "Yes. Category budgets are stored in your account and measured directly against expenses recorded in the active month.",
+  },
+  {
+    q: "What happens to my uploaded statement files?",
+    a: "Temporary files are parsed on the server to extract transactions and removed automatically once parsing finishes.",
+  },
+  {
+    q: "Can I export my records to CSV?",
+    a: "Yes. Download monthly, yearly, category summary, or custom date range CSV reports anytime.",
+  },
+];
 
 export default function LandingPage({ onGetStarted }) {
-  useScrollReveal();
-  useStickyNav();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+  const [legalDoc, setLegalDoc] = useState(null);
+  const [revealedCount, setRevealedCount] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? TAGLINE_WORDS.length
+      : 0
+  );
+  const taglineRef = useRef(null);
+
+  useEffect(() => {
+    const el = taglineRef.current;
+    if (!el) return;
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+
+    let timer = null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          let count = 0;
+          timer = setInterval(() => {
+            count += 1;
+            setRevealedCount(count);
+            if (count >= TAGLINE_WORDS.length) {
+              clearInterval(timer);
+            }
+          }, 85);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (timer) clearInterval(timer);
+    };
+  }, []);
 
   const scrollTo = (id) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    setMobileMenuOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
     <div className="lp-root">
-      {/* ── Ambient Background ───────────────────────────────── */}
-      <div className="lp-bg" aria-hidden="true">
-        <div className="lp-bg-blob-1" />
-        <div className="lp-bg-blob-2" />
-        <div className="lp-bg-blob-3" />
-        <div className="lp-bg-grid" />
-      </div>
+      <a href="#main-content" className="lp-skip-link">
+        Skip to content
+      </a>
 
-      {/* ================================================================
-          NAVBAR
-      ================================================================ */}
-      <nav className="lp-nav" id="lp-navbar" role="navigation" aria-label="Main navigation">
-        <div className="lp-nav-inner">
-          {/* Logo */}
+      {/* Floating Pill Navbar */}
+      <div className="lp-nav-wrap">
+        <nav className="lp-nav" aria-label="Primary navigation">
           <div className="lp-nav-logo">
-            <div className="lp-nav-logo-icon" aria-hidden="true">💎</div>
+            <div className="lp-nav-logo-icon">
+              <BrandMark size={17} />
+            </div>
             <span className="lp-nav-logo-text">Money Matrix</span>
           </div>
 
-          {/* Centre links */}
-          <div className="lp-nav-links" role="menubar">
-            <button className="lp-nav-link" role="menuitem" onClick={() => scrollTo("lp-features")}>Features</button>
-            <button className="lp-nav-link" role="menuitem" onClick={() => scrollTo("lp-dashboard-preview")}>Analytics</button>
-            <button className="lp-nav-link" role="menuitem" onClick={() => scrollTo("lp-how-it-works")}>Statements</button>
-            <button className="lp-nav-link" role="menuitem" onClick={() => scrollTo("lp-cta")}>About</button>
+          <div className="lp-nav-links">
+            <button type="button" className="lp-nav-link" onClick={() => scrollTo("lp-features")}>
+              Features
+            </button>
+            <button type="button" className="lp-nav-link" onClick={() => scrollTo("lp-how")}>
+              How it works
+            </button>
+            <button type="button" className="lp-nav-link" onClick={() => scrollTo("lp-faq")}>
+              FAQ
+            </button>
           </div>
 
-          {/* Actions */}
           <div className="lp-nav-actions">
-            <button id="lp-nav-signin" className="lp-btn-ghost" onClick={onGetStarted}>Sign In</button>
-            <button id="lp-nav-getstarted" className="lp-btn-primary" onClick={onGetStarted}>Get Started</button>
+            <button type="button" className="lp-btn-ghost" onClick={onGetStarted}>
+              Sign in
+            </button>
+            <button type="button" className="lp-btn-primary" onClick={onGetStarted}>
+              Create free account
+            </button>
           </div>
-        </div>
-      </nav>
 
-      {/* ================================================================
-          HERO
-      ================================================================ */}
-      <section className="lp-hero" aria-labelledby="lp-hero-headline">
-        <div className="lp-container">
-          <div className="lp-hero-inner">
-            {/* Left */}
-            <div className="lp-hero-left">
-              <div className="lp-hero-badge lp-fade-up">
-                <span className="lp-hero-badge-dot" aria-hidden="true" />
-                Intelligent Finance Platform
-              </div>
+          <button
+            type="button"
+            className="lp-mobile-toggle"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMobileMenuOpen((v) => !v)}
+          >
+            {mobileMenuOpen ? "✕" : "☰"}
+          </button>
+        </nav>
+      </div>
 
-              <h1 id="lp-hero-headline" className="lp-hero-headline lp-fade-up lp-fade-up-d1">
-                Track Expenses.<br />
-                Import Statements.<br />
-                <span className="lp-hero-headline-accent">Grow Smarter.</span>
-              </h1>
-
-              <p className="lp-hero-sub lp-fade-up lp-fade-up-d2">
-                Money Matrix helps you track expenses, import bank statements,
-                manage budgets, and gain intelligent financial insights — all
-                in one powerful dashboard.
-              </p>
-
-              <div className="lp-hero-ctas lp-fade-up lp-fade-up-d3">
-                <button id="lp-hero-getstarted" className="lp-cta-primary" onClick={onGetStarted}>
-                  Get Started Free
-                  <span aria-hidden="true">→</span>
-                </button>
-                <button id="lp-hero-demo" className="lp-cta-secondary" onClick={() => scrollTo("lp-dashboard-preview")}>
-                  <span className="lp-play-icon" aria-hidden="true">▶</span>
-                  Watch Demo
-                </button>
-              </div>
-
-              <div className="lp-hero-checklist lp-fade-up lp-fade-up-d4">
-                {["Expense Tracking", "Statement Import", "Budget Management", "AI Insights"].map((item) => (
-                  <div key={item} className="lp-check-item">
-                    <div className="lp-check-icon" aria-hidden="true">✓</div>
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
+      {/* Full-height Mobile Menu Panel */}
+      {mobileMenuOpen && (
+        <div className="lp-mobile-panel" role="dialog" aria-label="Mobile navigation">
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span className="lp-nav-logo-text">Money Matrix</span>
+              <button
+                type="button"
+                className="lp-mobile-toggle"
+                style={{ display: "inline-flex" }}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+              >
+                ✕
+              </button>
             </div>
+            <div className="lp-mobile-links">
+              {[
+                { label: "Features", id: "lp-features" },
+                { label: "How it works", id: "lp-how" },
+                { label: "FAQ", id: "lp-faq" },
+              ].map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="lp-mobile-link"
+                  style={{ animationDelay: `${idx * 60}ms` }}
+                  onClick={() => scrollTo(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            {/* Right — Floating Glass Cards */}
-            <div className="lp-hero-right" aria-hidden="true">
-              <div className="lp-hero-cards">
+          <button
+            type="button"
+            className="lp-cta-primary"
+            style={{ width: "100%", justifyContent: "center" }}
+            onClick={onGetStarted}
+          >
+            Create free account →
+          </button>
+        </div>
+      )}
 
-                {/* Card 1: Total Balance */}
-                <div className="lp-float-card lp-float-card--main">
-                  <div className="lp-fc-label">Total Balance</div>
-                  <div className="lp-fc-value lp-fc-value--cyan">₹1,24,500</div>
-                  <div className="lp-fc-trend lp-fc-trend--up">
-                    <span>↑</span> +12.4% this month
-                  </div>
-                  <div className="lp-fc-bar-track">
-                    <div className="lp-fc-bar-fill" style={{ width: "78%" }} />
-                  </div>
+      <main id="main-content">
+        {/* Hero */}
+        <section className="lp-hero">
+          <div className="lp-container">
+            <div className="lp-hero-inner">
+              <div className="lp-hero-copy">
+                <h1 className="lp-hero-headline">
+                  Track every rupee.
+                  <br />
+                  Import statements.
+                  <br />
+                  Know your savings.
+                </h1>
+                <p className="lp-hero-sub">
+                  Upload bank statements in seconds to categorize real spending, manage monthly budgets, and inspect cashflow trends in one private workspace.
+                </p>
+                <button type="button" className="lp-cta-primary" onClick={onGetStarted}>
+                  Create free account →
+                </button>
+                <div className="lp-proof-line">
+                  <span style={{ color: "#6ee7b7", display: "flex" }}>
+                    <CheckIcon size={15} />
+                  </span>
+                  <span>Supports PDF, CSV, and XLSX bank statements with duplicate protection</span>
+                </div>
+              </div>
+
+              {/* Workspace Preview Card */}
+              <div className="lp-preview-card" aria-label="Sample workspace layout preview">
+                <div className="lp-preview-head">
+                  <span>Workspace overview</span>
+                  <span style={{ color: "#c8a2b8" }}>INR Ledger</span>
                 </div>
 
-                {/* Card 2: Monthly Savings */}
-                <div className="lp-float-card lp-float-card--savings">
-                  <div className="lp-fc-label">Monthly Savings</div>
-                  <div className="lp-fc-value lp-fc-value--purple">₹24,500</div>
-                  <div className="lp-fc-trend lp-fc-trend--up">
-                    <span>↑</span> Saved 18% more
+                <div className="lp-preview-grid">
+                  <div className="lp-mini-box">
+                    <div className="lp-mini-label">Total Balance</div>
+                    <div className="lp-mini-val">₹1,42,860.45</div>
                   </div>
-                  <div className="lp-fc-bar-track">
-                    <div className="lp-fc-bar-fill" style={{ width: "62%", background: "linear-gradient(90deg, #7C3AED, #a78bfa)" }} />
-                  </div>
-                </div>
-
-                {/* Card 3: Food Spending */}
-                <div className="lp-float-card lp-float-card--food">
-                  <div className="lp-fc-label">Food Spending</div>
-                  <div className="lp-fc-value lp-fc-value--orange">₹4,500</div>
-                  <div className="lp-fc-trend lp-fc-trend--down">
-                    <span>↓</span> 8% over budget
-                  </div>
-                </div>
-
-                {/* Card 4: AI Insight */}
-                <div className="lp-float-card lp-float-card--insight">
-                  <div className="lp-fc-label">✨ AI Insight</div>
-                  <div className="lp-fc-insight-text">
-                    You saved 18% more this month compared to last month. Keep it up!
-                  </div>
-                  <div className="lp-fc-insight-badge">
-                    🎯 Goal on track
-                  </div>
-                </div>
-
-                {/* Card 5: Financial Health */}
-                <div className="lp-float-card lp-float-card--health">
-                  <div className="lp-fc-label">Financial Health</div>
-                  <div className="lp-fc-health-ring">
-                    <svg className="lp-fc-ring-svg" width="52" height="52" viewBox="0 0 52 52">
-                      <defs>
-                        <linearGradient id="healthGrad" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stopColor="#fbbf24" />
-                          <stop offset="100%" stopColor="#f59e0b" />
-                        </linearGradient>
-                      </defs>
-                      <circle className="lp-fc-ring-track" cx="26" cy="26" r="22" />
-                      <circle className="lp-fc-ring-fill" cx="26" cy="26" r="22" />
-                    </svg>
-                    <div>
-                      <div className="lp-fc-ring-num">92</div>
-                      <div className="lp-fc-ring-score">/ 100 score</div>
+                  <div className="lp-mini-box">
+                    <div className="lp-mini-label">Monthly Savings</div>
+                    <div className="lp-mini-val" style={{ color: "#6ee7b7" }}>
+                      ₹42,860.45
                     </div>
                   </div>
                 </div>
 
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          TRUST BAR
-      ================================================================ */}
-      <div className="lp-trust">
-        <div className="lp-container">
-          <div className="lp-trust-inner">
-            {[
-              { number: "10,000+", label: "Transactions Processed" },
-              { number: "₹50L+",   label: "Expenses Managed" },
-              { number: "95%",     label: "Budget Accuracy" },
-              { number: "99.9%",   label: "Platform Reliability" },
-            ].map((item, i) => (
-              <div key={i} className="lp-trust-divider">
-                <div className="lp-trust-item lp-fade-up" style={{ transitionDelay: `${i * 0.1}s` }}>
-                  <div className="lp-trust-number">{item.number}</div>
-                  <div className="lp-trust-label">{item.label}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ================================================================
-          FEATURES BENTO GRID
-      ================================================================ */}
-      <section id="lp-features" className="lp-section" aria-labelledby="lp-features-title">
-        <div className="lp-container">
-          <div className="lp-section-head-center lp-fade-up">
-            <div className="lp-section-tag">✦ Features</div>
-            <h2 id="lp-features-title" className="lp-section-title">
-              Everything you need to master your finances
-            </h2>
-            <p className="lp-section-sub">
-              Powerful tools designed for individuals who want real control
-              over their financial life.
-            </p>
-          </div>
-
-          <div className="lp-bento">
-            {/* Card 1 — Expense Tracking (wide) */}
-            <div className="lp-bento-card lp-bento-card--wide lp-fade-up lp-fade-up-d1">
-              <div className="lp-bento-icon lp-bento-icon--cyan">📊</div>
-              <div className="lp-bento-title">Expense Tracking</div>
-              <div className="lp-bento-desc">
-                Log and categorize every transaction automatically. See where your money
-                goes with real-time spending breakdowns, category budgets, and
-                merchant-level insights.
-              </div>
-              <div className="lp-bento-pill lp-bento-pill--cyan">Real-time</div>
-            </div>
-
-            {/* Card 2 — Statement Import (medium) */}
-            <div className="lp-bento-card lp-bento-card--medium lp-fade-up lp-fade-up-d2">
-              <div className="lp-bento-icon lp-bento-icon--purple">📂</div>
-              <div className="lp-bento-title">Statement Import</div>
-              <div className="lp-bento-desc">
-                Upload PDF or CSV bank statements. Our parser extracts and
-                categorizes every transaction instantly — no manual entry needed.
-              </div>
-              <div className="lp-bento-pill lp-bento-pill--purple">PDF & CSV</div>
-            </div>
-
-            {/* Card 3 — AI Insights (narrow) */}
-            <div className="lp-bento-card lp-bento-card--narrow lp-fade-up lp-fade-up-d3">
-              <div className="lp-bento-icon lp-bento-icon--green">✨</div>
-              <div className="lp-bento-title">AI Insights</div>
-              <div className="lp-bento-desc">
-                Get smart recommendations and spending pattern analysis powered
-                by AI to help you make better decisions.
-              </div>
-              <div className="lp-bento-pill lp-bento-pill--green">AI Powered</div>
-            </div>
-
-            {/* Card 4 — Budget Management (half) */}
-            <div className="lp-bento-card lp-bento-card--half lp-fade-up lp-fade-up-d1">
-              <div className="lp-bento-icon lp-bento-icon--orange">🎯</div>
-              <div className="lp-bento-title">Budget Management</div>
-              <div className="lp-bento-desc">
-                Set monthly budgets per category and track your progress with
-                visual progress bars. Get alerts when you're approaching your limit.
-              </div>
-            </div>
-
-            {/* Card 5 — Analytics Dashboard (third) */}
-            <div className="lp-bento-card lp-bento-card--third lp-fade-up lp-fade-up-d2">
-              <div className="lp-bento-icon lp-bento-icon--blue">📈</div>
-              <div className="lp-bento-title">Analytics Dashboard</div>
-              <div className="lp-bento-desc">
-                Monthly trends, category breakdowns, and spending comparisons
-                visualized in beautiful interactive charts.
-              </div>
-            </div>
-
-            {/* Card 6 — Financial Health (third) */}
-            <div className="lp-bento-card lp-bento-card--third lp-fade-up lp-fade-up-d3">
-              <div className="lp-bento-icon lp-bento-icon--yellow">🏆</div>
-              <div className="lp-bento-title">Financial Health Score</div>
-              <div className="lp-bento-desc">
-                Your personal finance score updated monthly based on spending
-                habits, savings rate, and budget adherence.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          DASHBOARD PREVIEW
-      ================================================================ */}
-      <section id="lp-dashboard-preview" className="lp-section" aria-labelledby="lp-preview-title">
-        <div className="lp-container">
-          <div className="lp-section-head-center lp-fade-up">
-            <div className="lp-section-tag">👁 Preview</div>
-            <h2 id="lp-preview-title" className="lp-section-title">
-              Your dashboard, beautifully organized
-            </h2>
-            <p className="lp-section-sub">
-              A clean, powerful interface that gives you a complete picture
-              of your financial health at a glance.
-            </p>
-          </div>
-
-          <div className="lp-preview-wrapper lp-fade-up lp-fade-up-d1" aria-label="Dashboard preview screenshot">
-            {/* Browser chrome */}
-            <div className="lp-preview-bar">
-              <div className="lp-preview-dot lp-preview-dot--red" />
-              <div className="lp-preview-dot lp-preview-dot--yellow" />
-              <div className="lp-preview-dot lp-preview-dot--green" />
-              <div className="lp-preview-url">app.moneymatrix.in — Dashboard</div>
-            </div>
-
-            {/* Mock dashboard body */}
-            <div className="lp-preview-body">
-              {/* Sidebar */}
-              <div className="lp-preview-sidebar">
-                <div className="lp-preview-sidebar-item lp-preview-sidebar-item--active">
-                  <div className="lp-preview-sidebar-dot" />Dashboard
-                </div>
-                {["Transactions", "Analytics", "Budgets", "Statements", "Reports"].map(label => (
-                  <div key={label} className="lp-preview-sidebar-item">
-                    <div className="lp-preview-sidebar-dot" />{label}
-                  </div>
-                ))}
-              </div>
-
-              {/* Main content */}
-              <div className="lp-preview-main">
-                {/* Stat cards */}
-                <div className="lp-preview-stats">
+                <div className="lp-preview-rows">
                   {[
-                    { label: "Total Balance", value: "₹1,24,500", cls: "lp-preview-stat-value--cyan" },
-                    { label: "Monthly Spend", value: "₹38,200",  cls: "lp-preview-stat-value--purple" },
-                    { label: "Savings",       value: "₹24,500",  cls: "lp-preview-stat-value--green" },
-                  ].map((s) => (
-                    <div key={s.label} className="lp-preview-stat">
-                      <div className="lp-preview-stat-label">{s.label}</div>
-                      <div className={`lp-preview-stat-value ${s.cls}`}>{s.value}</div>
+                    { name: "Swiggy", cat: "Food · UPI", amt: "-₹485.00", pos: false },
+                    { name: "Acme Payroll", cat: "Income · Bank", amt: "+₹85,400.00", pos: true },
+                    { name: "Uber India", cat: "Travel · Card", amt: "-₹340.00", pos: false },
+                  ].map((r) => (
+                    <div key={r.name} className="lp-preview-row">
+                      <div>
+                        <div style={{ fontWeight: 500 }}>{r.name}</div>
+                        <div style={{ fontSize: 11, color: "#968d93" }}>{r.cat}</div>
+                      </div>
+                      <div
+                        className="tabular"
+                        style={{ fontWeight: 600, color: r.pos ? "#6ee7b7" : "#f28b82" }}
+                      >
+                        {r.amt}
+                      </div>
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
-                {/* Chart */}
-                <div className="lp-preview-chart">
-                  <div className="lp-preview-chart-title">Monthly Spending Overview</div>
-                  <div className="lp-preview-chart-bars">
-                    {[55, 70, 45, 88, 60, 75, 50, 92, 65, 80, 58, 100].map((h, i) => (
-                      <div key={i} className="lp-preview-bar-wrap">
-                        <div
-                          className="lp-preview-bar-fill"
-                          style={{ height: `${h}%`, opacity: i === 11 ? 1 : 0.5 + h / 200 }}
-                        />
-                        <div className="lp-preview-bar-label">
-                          {["J","F","M","A","M","J","J","A","S","O","N","D"][i]}
-                        </div>
-                      </div>
-                    ))}
+        {/* Benefits */}
+        <section id="lp-features" className="lp-section">
+          <div className="lp-container">
+            <div className="lp-section-head">
+              <div className="lp-section-tag">Capabilities</div>
+              <h2 className="lp-section-title">Everything needed to reconcile real accounts</h2>
+              <p className="lp-section-sub">
+                Built around real bank exports, editable categories, and transparent monthly limits.
+              </p>
+            </div>
+
+            <div className="lp-benefits-grid">
+              {[
+                {
+                  Icon: StatementsIcon,
+                  title: "Statement import",
+                  desc: "Parse PDF, CSV, and XLSX exports, including password protected bank PDFs, with automatic duplicate skipping.",
+                },
+                {
+                  Icon: InsightsIcon,
+                  title: "Merchant detection",
+                  desc: "Clean up noisy UPI and NEFT narrations into recognizable merchants and review uncertain entries before import.",
+                },
+                {
+                  Icon: BudgetIcon,
+                  title: "Monthly budgets",
+                  desc: "Set category limits stored in your account and get early alerts when monthly spending approaches a cap.",
+                },
+                {
+                  Icon: ReportsIcon,
+                  title: "CSV exports",
+                  desc: "Generate monthly, yearly, category summary, or custom date range CSV reports straight from your ledger.",
+                },
+              ].map((b) => {
+                const IconComp = b.Icon;
+                return (
+                  <article key={b.title} className="lp-benefit-card">
+                    <div className="lp-benefit-icon">
+                      <IconComp size={18} />
+                    </div>
+                    <h3 className="lp-benefit-title">{b.title}</h3>
+                    <p className="lp-benefit-desc">{b.desc}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Mandatory Tagline Reveal Section (B11) */}
+        <section ref={taglineRef} className="lp-tagline-section" aria-label="Core promise">
+          <div className="lp-container">
+            <p className="lp-tagline-text">
+              {TAGLINE_WORDS.map((word, idx) => (
+                <span
+                  key={idx}
+                  className={`lp-reveal-word${idx < revealedCount ? " visible" : ""}`}
+                >
+                  {word}
+                </span>
+              ))}
+            </p>
+          </div>
+        </section>
+
+        {/* How It Works */}
+        <section id="lp-how" className="lp-section">
+          <div className="lp-container">
+            <div className="lp-section-head">
+              <div className="lp-section-tag">Workflow</div>
+              <h2 className="lp-section-title">Three steps from raw statement to clarity</h2>
+            </div>
+
+            <div className="lp-steps-grid">
+              {[
+                {
+                  num: "01",
+                  title: "Create your private account",
+                  desc: "Register with your email in seconds. Every transaction and budget stays scoped to your authenticated session.",
+                },
+                {
+                  num: "02",
+                  title: "Import statements or log entries",
+                  desc: "Upload PDF, CSV, or XLSX bank statements, inspect extracted rows, adjust categories, and confirm import.",
+                },
+                {
+                  num: "03",
+                  title: "Track budgets and export reports",
+                  desc: "Watch monthly category limits update automatically and export clean CSV reports whenever you need them.",
+                },
+              ].map((s) => (
+                <div key={s.num} className="lp-step-card">
+                  <div className="lp-step-num">{s.num}</div>
+                  <h3 className="lp-benefit-title" style={{ marginBottom: 8 }}>
+                    {s.title}
+                  </h3>
+                  <p className="lp-benefit-desc">{s.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="lp-faq" className="lp-section">
+          <div className="lp-container">
+            <div className="lp-section-head">
+              <div className="lp-section-tag">Questions</div>
+              <h2 className="lp-section-title">Frequently asked questions</h2>
+            </div>
+
+            <div className="lp-faq-list">
+              {FAQS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="lp-faq-item">
+                    <button
+                      type="button"
+                      className="lp-faq-btn"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    >
+                      <span>{item.q}</span>
+                      <span style={{ color: "#c8a2b8" }}>{isOpen ? "−" : "+"}</span>
+                    </button>
+                    {isOpen && <div className="lp-faq-ans">{item.a}</div>}
                   </div>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ================================================================
-          HOW IT WORKS
-      ================================================================ */}
-      <section id="lp-how-it-works" className="lp-section" aria-labelledby="lp-hiw-title">
-        <div className="lp-container">
-          <div className="lp-section-head-center lp-fade-up">
-            <div className="lp-section-tag">⚡ Process</div>
-            <h2 id="lp-hiw-title" className="lp-section-title">
-              Up and running in minutes
-            </h2>
-            <p className="lp-section-sub">
-              Four simple steps to transform how you manage money.
-            </p>
-          </div>
-
-          <div className="lp-steps">
-            {[
-              {
-                num: "1",
-                title: "Create Your Account",
-                desc: "Sign up with your email in under 30 seconds. No credit card required. Your data is always private and encrypted.",
-              },
-              {
-                num: "2",
-                title: "Add Transactions or Upload Statement",
-                desc: "Manually log transactions or upload a PDF/CSV bank statement. Money Matrix parses and categorizes everything automatically.",
-              },
-              {
-                num: "3",
-                title: "Analyze Your Spending",
-                desc: "Explore your spending patterns through charts, category breakdowns, budget trackers, and your personalized financial health score.",
-              },
-              {
-                num: "4",
-                title: "Improve Financial Decisions",
-                desc: "Use AI-powered insights and monthly reports to make smarter choices — spend less, save more, grow faster.",
-              },
-            ].map((step, i) => (
-              <div key={i} className="lp-step lp-fade-up" style={{ transitionDelay: `${i * 0.15}s` }}>
-                <div className="lp-step-left">
-                  <div className="lp-step-num" aria-label={`Step ${step.num}`}>{step.num}</div>
-                  <div className="lp-step-line" aria-hidden="true" />
-                </div>
-                <div className="lp-step-content">
-                  <div className="lp-step-title">{step.title}</div>
-                  <div className="lp-step-desc">{step.desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          AI INSIGHTS SHOWCASE
-      ================================================================ */}
-      <section className="lp-section" aria-labelledby="lp-insights-title">
-        <div className="lp-container">
-          <div className="lp-section-head-center lp-fade-up">
-            <div className="lp-section-tag">✨ Intelligence</div>
-            <h2 id="lp-insights-title" className="lp-section-title">
-              AI that actually understands your money
-            </h2>
-            <p className="lp-section-sub">
-              Real-time intelligent insights that help you course-correct before
-              it's too late.
-            </p>
-          </div>
-
-          <div className="lp-insights-grid">
-            {[
-              {
-                icon: "🍔",
-                iconCls: "lp-insight-icon--red",
-                title: "Food spending increased 18%",
-                desc: "Your food & dining expenses have risen ₹810 compared to last month. Swiggy and Zomato account for 64% of this.",
-                tag: "⚠ Warning",
-                tagCls: "lp-insight-tag--warning",
-              },
-              {
-                icon: "🛍",
-                iconCls: "lp-insight-icon--orange",
-                title: "Amazon purchases exceeded budget",
-                desc: "You've spent ₹6,200 on Amazon this month, which is ₹1,200 over your ₹5,000 shopping budget.",
-                tag: "🔔 Alert",
-                tagCls: "lp-insight-tag--alert",
-              },
-              {
-                icon: "💰",
-                iconCls: "lp-insight-icon--green",
-                title: "You saved ₹4,500 this month",
-                desc: "Great discipline! Your savings rate is 18% — the highest it's been in 4 months. You're on track for your goal.",
-                tag: "✅ Achievement",
-                tagCls: "lp-insight-tag--success",
-              },
-              {
-                icon: "🛵",
-                iconCls: "lp-insight-icon--blue",
-                title: "Most used merchant: Swiggy",
-                desc: "You placed 14 orders from Swiggy this month totalling ₹3,200. Consider cooking at home 3x per week to save ₹1,000.",
-                tag: "📊 Insight",
-                tagCls: "lp-insight-tag--info",
-              },
-            ].map((ins, i) => (
-              <div key={i} className="lp-insight-card lp-fade-up" style={{ transitionDelay: `${i * 0.12}s` }}>
-                <div className={`lp-insight-icon ${ins.iconCls}`} aria-hidden="true">{ins.icon}</div>
-                <div className="lp-insight-content">
-                  <div className="lp-insight-title">{ins.title}</div>
-                  <div className="lp-insight-desc">{ins.desc}</div>
-                  <div className={`lp-insight-tag ${ins.tagCls}`}>{ins.tag}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          FINAL CTA
-      ================================================================ */}
-      <section id="lp-cta" className="lp-cta-section" aria-labelledby="lp-cta-title">
-        <div className="lp-container">
-          <div className="lp-cta-box lp-fade-up">
-            <div className="lp-section-tag" style={{ margin: "0 auto 20px" }}>🚀 Get Started</div>
-            <h2 id="lp-cta-title" className="lp-cta-title">
-              Ready to take control<br />of your finances?
-            </h2>
-            <p className="lp-cta-sub">
-              Join thousands of users who track smarter, save more, and
-              build lasting financial habits with Money Matrix.
-            </p>
-            <div className="lp-cta-btns">
-              <button id="lp-cta-getstarted" className="lp-cta-primary" onClick={onGetStarted}>
-                Get Started Free
-                <span aria-hidden="true">→</span>
-              </button>
-              <button id="lp-cta-signin" className="lp-cta-secondary" onClick={onGetStarted}>
-                Sign In
+        {/* Final CTA */}
+        <section className="lp-section">
+          <div className="lp-container">
+            <div className="lp-cta-box">
+              <h2 className="lp-section-title" style={{ marginBottom: 4 }}>
+                Ready to organize your real transactions?
+              </h2>
+              <p className="lp-section-sub" style={{ maxWidth: 480 }}>
+                Create your free account and import your first bank statement in under a minute.
+              </p>
+              <button type="button" className="lp-cta-primary" onClick={onGetStarted}>
+                Create free account →
               </button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* ================================================================
-          FOOTER
-      ================================================================ */}
-      <footer className="lp-footer" role="contentinfo">
+      {/* Footer */}
+      <footer className="lp-footer">
         <div className="lp-container">
           <div className="lp-footer-inner">
-            <div className="lp-footer-top">
-              <div className="lp-footer-brand">
-                <div className="lp-footer-brand-name">
-                  <div className="lp-footer-logo-icon" aria-hidden="true">💎</div>
-                  <span className="lp-footer-logo-text">Money Matrix</span>
-                </div>
-                <p className="lp-footer-tagline">
-                  Track expenses, import statements, and grow smarter with
-                  AI-powered financial insights.
-                </p>
-              </div>
-
-              <div className="lp-footer-cols">
-                <div>
-                  <div className="lp-footer-col-title">Product</div>
-                  <div className="lp-footer-col-links">
-                    {["Features", "Analytics", "Reports", "Statements"].map((l) => (
-                      <button key={l} className="lp-footer-col-link" onClick={onGetStarted}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="lp-footer-col-title">Connect</div>
-                  <div className="lp-footer-col-links">
-                    <a
-                      href="https://github.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="lp-footer-col-link"
-                    >GitHub</a>
-                    <a
-                      href="https://linkedin.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="lp-footer-col-link"
-                    >LinkedIn</a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="lp-footer-bottom">
-              <span className="lp-footer-copy">© 2025 Money Matrix. All rights reserved.</span>
-              <div className="lp-footer-legal">
-                <button className="lp-footer-legal-link">Privacy Policy</button>
-                <button className="lp-footer-legal-link">Terms of Service</button>
-              </div>
+            <span>© {new Date().getFullYear()} Money Matrix. All rights reserved.</span>
+            <div className="lp-footer-legal">
+              <button type="button" onClick={() => setLegalDoc("privacy")}>
+                Privacy Policy
+              </button>
+              <button type="button" onClick={() => setLegalDoc("terms")}>
+                Terms of Service
+              </button>
             </div>
           </div>
         </div>
       </footer>
+
+      {legalDoc && (
+        <div className="mm-modal-overlay" onClick={() => setLegalDoc(null)}>
+          <div className="mm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mm-modal-header">
+              <h3>{legalDoc === "privacy" ? "Privacy Policy" : "Terms of Service"}</h3>
+              <button type="button" onClick={() => setLegalDoc(null)}>✕</button>
+            </div>
+            <p style={{ color: "#968d93", fontSize: 13, lineHeight: 1.6 }}>
+              {legalDoc === "privacy"
+                ? "Money Matrix stores only your hashed credentials, transactions, budgets, and statement import history in your private database scope. Uploaded statement files are parsed temporarily and deleted after extraction."
+                : "Money Matrix is a personal finance tracking and statement analysis tool. You are responsible for reviewing auto-categorized transactions and confirming figures before relying on exported reports."}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

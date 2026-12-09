@@ -1,5 +1,3 @@
-import React from "react";
-
 const actions = [
   {
     icon: "+",
@@ -42,7 +40,6 @@ function QuickActions({ onAddClick, onStatementClick, onReportsClick, onAnalytic
     <section className="section">
       <div className="section-header">
         <h2 className="section-title">Quick Actions</h2>
-        <button className="section-link">All Actions →</button>
       </div>
       <div className="quick-actions-grid">
         {actions.map((a, i) => (
